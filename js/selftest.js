@@ -159,7 +159,8 @@
     await App.saveToFileNow();
     check('auto-save writes the file', written !== null && written.includes('Auto save me'), written);
     check('document marked saved', App.state.fileDirty === false);
-    check('status says saved', document.getElementById('status').textContent.startsWith('All changes saved to notes.md'), document.getElementById('status').textContent);
+    const statusText = document.querySelector('#status .status-text').textContent;
+    check('status says saved', statusText.startsWith('All changes saved to notes.md') && document.getElementById('status').dataset.state === 'saved', statusText);
     fakeFile.queryPermission = async () => 'prompt';
     document.getElementById('doc').dispatchEvent(new Event('input'));
     written = null;

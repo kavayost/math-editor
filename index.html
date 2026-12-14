@@ -12,8 +12,6 @@
     var mode = saved.theme || 'light';
     if (mode === 'auto') mode = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     document.documentElement.dataset.theme = mode;
-    // (and put the toolbar where it was, so it doesn't jump after loading)
-    if (saved.toolbar === 'left' || saved.toolbar === 'right') document.documentElement.dataset.toolbar = saved.toolbar;
   } catch (e) { /* default: light */ }
 </script>
 <link rel="stylesheet" href="vendor/mathquill/mathquill.css">
@@ -21,18 +19,23 @@
 </head>
 <body>
 
-<!-- One row: title + save status | tools | zoom + theme.
-     With "Toolbar: Left / Right" (Theme menu) the same bar becomes a column on that side. -->
+<!-- One row: title + save status | tools | zoom + theme. -->
 <header id="topbar">
   <div class="bar-left">
     <input id="title" value="Untitled document" spellcheck="false" aria-label="Document title">
-    <!-- Save status: just an icon in the top bar (hover for the details, click to save);
-         in the side column the text is shown too. -->
-    <button id="status" data-action="save" data-state="none" aria-live="polite"><span class="status-icon" aria-hidden="true"></span><span class="status-text"></span></button>
+    <!-- Save status: an icon (hover for the details, click to save). While saving it
+         shows the loader with the word "Saving…", and "Saved" for a moment after. -->
+    <button id="status" data-action="save" data-state="none" aria-live="polite">
+      <span class="status-icon" aria-hidden="true">
+        <!-- From Uiverse.io by dovatgabriel - https://uiverse.io/dovatgabriel/tidy-walrus-92
+             MIT License, Copyright (c) dovatgabriel (Gabriel) -->
+        <span class="saving-loader"><span class="saving-loader__dot"></span><span class="saving-loader__dot"></span><span class="saving-loader__dot"></span></span>
+      </span><span class="status-text"></span><span class="status-flash">Saved</span>
+    </button>
   </div>
   <div class="row" id="menubar">
     <div class="dropdown">
-      <button data-action="toggleFileMenu" aria-haspopup="true">File ▾</button>
+      <button data-action="toggleFileMenu" aria-haspopup="true">File <span class="caret">▼</span></button>
       <div class="menu menu-list" id="fileMenu" hidden>
         <button data-action="new">New</button>
         <button data-action="open">Open… <kbd>Ctrl+O</kbd></button>
@@ -81,7 +84,7 @@
     </span>
     <!-- In a narrow window (split screen) the three buttons above fold into this menu. -->
     <div class="dropdown narrow-only">
-      <button data-action="toggleViewMenu" aria-haspopup="true">View ▾</button>
+      <button data-action="toggleViewMenu" aria-haspopup="true">View <span class="caret">▼</span></button>
       <div class="menu menu-list" id="viewMenu" hidden>
         <button data-action="toggleCommands" data-keep-eq>LaTeX commands <kbd>Ctrl+Shift+L</kbd></button>
         <button data-action="toggleLatex">Show LaTeX under equations</button>
@@ -93,7 +96,7 @@
   <div class="bar-right">
     <button data-action="zoomReset" id="zoomReset" hidden title="Page zoom: Ctrl + mouse wheel, Ctrl +/−. Click to reset (Ctrl+0)">100%</button>
     <div class="dropdown theme-dropdown">
-      <button data-action="toggleTheme" id="themeToggle" aria-haspopup="true" title="Light/dark mode, accent colour, toolbar position"><span class="accent-dot"></span> Theme ▾</button>
+      <button data-action="toggleTheme" id="themeToggle" aria-haspopup="true" title="Light/dark mode, page layout, accent colour"><span class="accent-dot"></span> Theme <span class="caret">▼</span></button>
       <div class="menu theme-menu right" id="themeMenu" hidden>
         <div class="menu-label">Mode</div>
         <div class="seg mode-seg">
@@ -106,13 +109,6 @@
           <button data-layout-mode="pages" title="A4 pages; a line shows where each printed page ends">▯ Pages</button>
           <button data-layout-mode="infinite" title="One long page without page breaks, like Obsidian">↕ Infinite</button>
         </div>
-        <div class="menu-label">Toolbar</div>
-        <div class="seg mode-seg">
-          <button data-toolbar-pos="left" title="A column on the left side of the screen">◧ Left</button>
-          <button data-toolbar-pos="top" title="A bar along the top">⬒ Top</button>
-          <button data-toolbar-pos="right" title="A column on the right side of the screen">◨ Right</button>
-        </div>
-        <div class="menu-note" id="toolbarNote" hidden>Not enough room beside the page right now, so the toolbar stays at the top. Make the window wider or zoom the page out (Ctrl −) and it moves to the side.</div>
         <div class="menu-label">Accent colour</div>
         <div class="swatches" id="swatches"></div>
         <label class="menu-row">Custom colour <input type="color" id="accentPicker"></label>
@@ -139,11 +135,13 @@
     <div id="symbols"></div>
     <div class="panel-controls">
       <button data-action="toggleCommands" title="List of LaTeX commands (Ctrl+Shift+L)">Commands</button>
-      <span class="seg" title="Where the LaTeX box is shown">
-        <span class="seg-label">LaTeX:</span>
-        <button data-latexpos="bottom" title="Show the LaTeX box here at the bottom">Bottom</button>
-        <button data-latexpos="side" title="Show the LaTeX box in the side panel">Side</button>
-        <button data-latexpos="hidden" title="Don't show the LaTeX box">Hide</button>
+      <span class="seg-wrap" title="Where the LaTeX box is shown">
+        <span class="seg-label">LaTeX</span>
+        <span class="seg">
+          <button data-latexpos="bottom" title="Show the LaTeX box here at the bottom">Bottom</button>
+          <button data-latexpos="side" title="Show the LaTeX box in the side panel">Side</button>
+          <button data-latexpos="hidden" title="Don't show the LaTeX box">Hide</button>
+        </span>
       </span>
     </div>
   </div>
