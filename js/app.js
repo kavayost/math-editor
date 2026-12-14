@@ -795,14 +795,28 @@
     handle.addEventListener('pointerup', up);
   });
 
+  // The status is an icon (style.css draws it from data-state) plus a text that
+  // the top bar hides: hovering shows it, clicking saves.
+  //   none = not in a file yet, unsaved = changes not in the file, saving, saved,
+  //   message = a short note such as "LaTeX copied" (shown as text everywhere).
   function updateStatus(message) {
-    if (message) { statusEl.textContent = statusEl.title = message; return; }
-    let text;
-    if (!state.fileName) text = 'Not saved to a file yet — press Ctrl+S';
-    else if (state.fileHandle && state.autoFile) text = state.fileDirty ? 'Saving to ' + state.fileName + '…' : 'All changes saved to ' + state.fileName;
-    else if (state.fileHandle && state.fileDirty) text = state.fileName + ' — unsaved changes (press Ctrl+S to save and turn on auto-save)';
-    else text = state.fileDirty ? state.fileName + ' — unsaved changes (Ctrl+S)' : 'Saved to ' + state.fileName;
-    statusEl.textContent = statusEl.title = text + ' · backup kept in this browser';
+    const textEl = statusEl.querySelector('.status-text');
+    if (message) {
+      statusEl.dataset.state = 'message';
+      textEl.textContent = statusEl.title = message;
+      return;
+    }
+    let text, st;
+    if (!state.fileName) { text = 'Not saved to a file yet — press Ctrl+S'; st = 'none'; }
+    else if (state.fileHandle && state.autoFile) {
+      text = state.fileDirty ? 'Saving to ' + state.fileName + '…' : 'All changes saved to ' + state.fileName;
+      st = state.fileDirty ? 'saving' : 'saved';
+    }
+    else if (state.fileHandle && state.fileDirty) { text = state.fileName + ' — unsaved changes (press Ctrl+S to save and turn on auto-save)'; st = 'unsaved'; }
+    else { text = state.fileDirty ? state.fileName + ' — unsaved changes (Ctrl+S)' : 'Saved to ' + state.fileName; st = state.fileDirty ? 'unsaved' : 'saved'; }
+    statusEl.dataset.state = st;
+    textEl.textContent = text + ' · backup kept in this browser';
+    statusEl.title = textEl.textContent + '\nClick to save (Ctrl+S)';
   }
 
   function hasContent() {
@@ -1475,7 +1489,7 @@
     clearRecent: () => { recent = []; storeRecent(); },
     toggleViewMenu: () => toggleMenu('viewMenu'),
     toggleTheme: () => toggleMenu('themeMenu'),
-    resetTheme: () => { setTheme('light'); setAccent(DEFAULT_ACCENT); setEqTint(true); setEqScale(100); },
+    resetTheme: () => { setTheme('light'); setAccent(DEFAULT_ACCENT); setEqTint(true); setEqScale(100); setToolbarPos('top'); },
     eqScaleUp: () => setEqScale((prefs.eqScale || 100) + 10),
     eqScaleDown: () => setEqScale((prefs.eqScale || 100) - 10),
     zoomReset: () => setZoom(1),
@@ -1617,6 +1631,50 @@
   new ResizeObserver(() => fitPages()).observe(docEl);
   docEl.addEventListener('input', () => fitPages());
 
+  // ---------- Toolbar position: 'top', or a column on the 'left' / 'right' ----------
+  // The column floats in the empty space beside the page, so the page never moves.
+  // <html data-toolbar="left|right"> switches the CSS; it is only set while the
+  // column fits beside the page (window width, zoom, Commands panel), otherwise
+  // the normal top bar is used until there is room again.
+  const SIDE_GAP = 8; // space around the column, as in style.css
+  function setToolbarPos(pos) {
+    if (!['top', 'left', 'right'].includes(pos)) pos = 'top';
+    prefs.toolbar = pos;
+    document.querySelectorAll('[data-toolbar-pos]').forEach(b => b.classList.toggle('on', b.dataset.toolbarPos === pos));
+    savePrefs();
+    fitToolbar();
+  }
+  function fitToolbar() {
+    const root = document.documentElement;
+    const bar = $('topbar');
+    const pos = prefs.toolbar;
+    const wasSide = !!root.dataset.toolbar;
+    if (pos === 'left' || pos === 'right') {
+      root.dataset.toolbar = pos;
+      const page = docEl.getBoundingClientRect();
+      const width = root.clientWidth - (document.body.classList.contains('sidebar-open') ? 360 : 0);
+      const room = pos === 'left' ? page.left : width - page.right;
+      if (room < bar.offsetWidth + 2 * SIDE_GAP) delete root.dataset.toolbar;
+    } else {
+      delete root.dataset.toolbar;
+    }
+    // Keep the column above the equation toolbar where the two would overlap.
+    let below = 0;
+    if (root.dataset.toolbar && document.body.classList.contains('math-open')) {
+      const p = panel.getBoundingClientRect(), b = bar.getBoundingClientRect();
+      if (p.left < b.right && p.right > b.left) below = p.height + SIDE_GAP;
+    }
+    root.style.setProperty('--toolbar-below', below + 'px');
+    // Say why Left / Right didn't move the toolbar (shown under the buttons in the Theme menu).
+    $('toolbarNote').hidden = pos === 'top' || !!root.dataset.toolbar;
+    setTopbarHeight();
+    if (wasSide !== !!root.dataset.toolbar) closeMenus();
+  }
+  // The page's position changes with the window, the zoom and the Commands panel;
+  // the equation toolbar appears and disappears.
+  const toolbarObserver = new ResizeObserver(() => fitToolbar());
+  [docEl, $('scroller'), panel].forEach(el => toolbarObserver.observe(el));
+
   // ---------- Equation size ----------
   function setEqScale(pct) {
     pct = Math.min(250, Math.max(60, Math.round(Number(pct) || 100)));
@@ -1668,6 +1726,7 @@
     else if (b.dataset.accent) setAccent(b.dataset.accent);
     else if (b.dataset.themeMode) setTheme(b.dataset.themeMode);
     else if (b.dataset.layoutMode) setLayout(b.dataset.layoutMode);
+    else if (b.dataset.toolbarPos) setToolbarPos(b.dataset.toolbarPos);
     else if (b.dataset.export) exportAs(b.dataset.export);
     else if (b.dataset.recent) openRecent(Number(b.dataset.recent));
     else if (b.dataset.cmd) { if (state.active) closeEquation(null); noteBeforeEdit(); document.execCommand(b.dataset.cmd); markDirty(); }
@@ -1862,7 +1921,11 @@
   // ======================================================================
   // Start
   // ======================================================================
-  const setTopbarHeight = () => document.documentElement.style.setProperty('--topbar-h', $('topbar').offsetHeight + 'px');
+  // (The side column takes no room at the top, so the Commands panel can start at the very top.)
+  function setTopbarHeight() {
+    const h = document.documentElement.dataset.toolbar ? 0 : $('topbar').offsetHeight;
+    document.documentElement.style.setProperty('--topbar-h', h + 'px');
+  }
   window.addEventListener('resize', setTopbarHeight);
   let fitTimer = null;
   window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitAllEqs, 100); });
@@ -1876,6 +1939,7 @@
   setEqTint(prefs.eqTint !== false);
   setZoom(prefs.zoom || 1);
   setLayout(prefs.layout || 'pages');
+  setToolbarPos(prefs.toolbar);
   setEqScale(prefs.eqScale || 100);
   setShowLatex(!!prefs.showLatex);
   setLatexPosition(prefs.latexPos);

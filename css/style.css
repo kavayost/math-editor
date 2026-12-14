@@ -54,60 +54,141 @@ body {
 }
 input, textarea { color: inherit; background: var(--surface); }
 
-/* ---------- Top bar ---------- */
+/* ---------- Top bar ----------
+   One thin row: [title + save status] [tools, centred] [zoom + Theme].
+   The outer columns are equal while there is room, so the tools stay in the
+   middle; when space runs out the status text is cut off with "…" first. */
 #topbar {
   position: sticky;
   top: 0;
   z-index: 10;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
-  padding: 6px 12px 4px;
+  padding: 3px 10px;
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) auto minmax(max-content, 1fr);
+  align-items: center;
+  gap: 8px;
 }
 .row { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
-.titlerow { gap: 12px; margin-bottom: 4px; }
+.bar-left { grid-row: 1; grid-column: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+#menubar { grid-row: 1; grid-column: 2; flex-wrap: nowrap; }
+.bar-right { grid-row: 1; grid-column: 3; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 #title {
   font: inherit;
-  font-size: 18px;
+  font-size: 15px;
   border: 1px solid transparent;
   border-radius: 4px;
-  padding: 3px 6px;
-  min-width: 240px;
+  padding: 2px 6px;
+  flex: none;  /* the save status shrinks first */
+  width: clamp(120px, 14vw, 220px);
 }
 #title:hover { border-color: var(--line); }
 #title:focus { outline: none; border-color: var(--accent); }
+/* Save status: an icon (click = save, hover = details). The text next to it is
+   only shown in the side column, and for short notes like "LaTeX copied". */
 #status {
-  color: var(--muted);
-  font-size: 12px;
-  /* Always one line: in a narrow window the end is cut off with "…" (hover shows it all). */
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   flex: 0 1 auto;
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  padding: 2px 6px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: left;
 }
-.titlerow { flex-wrap: nowrap; }
-.titlerow > * { flex-shrink: 0; }
-.titlerow > #status { flex-shrink: 1; }
+.status-icon { flex: none; font-size: 14px; line-height: 1; width: 1em; text-align: center; }
+#status[data-state="saved"] .status-icon::before { content: "✓"; color: #188038; font-weight: 700; }
+#status[data-state="saving"] .status-icon::before { content: "↻"; }
+#status[data-state="unsaved"] .status-icon::before { content: "●"; color: #e37400; }
+#status[data-state="none"] .status-icon::before { content: "○"; color: #e37400; font-weight: 700; }
+#status[data-state="message"] .status-icon { display: none; }
+:root[data-theme="dark"] #status[data-state="saved"] .status-icon::before { color: #81c995; }
+:root[data-theme="dark"] #status[data-state="unsaved"] .status-icon::before,
+:root[data-theme="dark"] #status[data-state="none"] .status-icon::before { color: #fdd663; }
+.status-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root:not([data-toolbar]) #status:not([data-state="message"]) .status-text { display: none; }
+.btn-group { display: inline-flex; gap: 2px; }
 
-/* The View menu only exists in a narrow window; there it replaces the three buttons. */
+/* The View menu only exists when the window is too narrow for the three
+   buttons next to it; there it replaces them. */
 .narrow-only { display: none; }
 .wide-only { display: contents; }
+@media (max-width: 1250px) {
+  :root:not([data-toolbar]) .wide-only { display: none; }
+  :root:not([data-toolbar]) .narrow-only { display: block; }
+  #viewMenu { left: auto; right: 0; }
+}
 
 /* ---------- Narrow window (split screen) ---------- */
 @media (max-width: 860px) {
-  #topbar { padding: 3px 8px 2px; }
-  .titlerow { gap: 8px; margin-bottom: 0; }
-  #title { font-size: 15px; min-width: 0; width: 34vw; padding: 2px 4px; }
-  .wide-only { display: none; }
-  .narrow-only { display: block; }
-  #menubar { flex-wrap: nowrap; }
-  #viewMenu { left: auto; right: 0; }
+  #topbar { padding: 2px 8px; gap: 6px; }
   #menubar .sep { margin: 0 2px; }
   #menubar > button, #menubar .dropdown > button { padding: 3px 6px; }
   #blockFormat { padding: 3px 2px; }
   .fontsize button { padding: 2px 6px; }
   #fontSize { width: 34px; }
 }
+/* Very narrow: the tools get a row of their own under the title. */
+@media (max-width: 720px) {
+  #topbar { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+  .bar-right { grid-column: 2; }
+  #menubar { grid-row: 2; grid-column: 1 / -1; justify-content: center; }
+  #title { width: 40vw; }
+}
+
+/* ---------- Toolbar on the left or right side ("Toolbar" in the Theme menu) ----------
+   A floating column in the empty space beside the page. The page doesn't move.
+   app.js only sets data-toolbar while the column fits beside the page and above
+   the equation toolbar; otherwise the normal top bar is shown. */
+:root[data-toolbar] #topbar {
+  position: fixed;
+  top: 8px;
+  width: 140px;  /* narrow, so it fits beside the page in more windows */
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, .08);
+  /* Ends above the equation toolbar (app.js sets --toolbar-below where they would overlap);
+     if that is too short, the tools in the middle scroll. */
+  max-height: calc(100vh - 16px - var(--toolbar-below, 0px));
+}
+:root[data-toolbar] #topbar > * { flex: none; }
+:root[data-toolbar] #topbar > #menubar { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+:root[data-toolbar="left"] #topbar { left: 8px; }
+:root[data-toolbar="right"] #topbar { right: 8px; }
+/* (Next to the Commands / Source panel when it is open.) */
+:root[data-toolbar="right"] body.sidebar-open #topbar { right: 368px; }
+:root[data-toolbar] #topbar #menubar > button,
+:root[data-toolbar] #topbar .wide-only > button,
+:root[data-toolbar] #topbar .dropdown > button { padding-left: 8px; padding-right: 6px; }
+.menu-note { font-size: 12px; color: var(--muted); margin: -6px 2px 12px; line-height: 1.4; }
+.menu-note[hidden] { display: none; }
+:root[data-toolbar] .bar-left { flex-direction: column; align-items: stretch; gap: 2px; }
+:root[data-toolbar] #title { width: 100%; }
+:root[data-toolbar] #status { align-items: flex-start; font-size: 11px; padding: 2px 6px; line-height: 1.35; }
+:root[data-toolbar] .status-text { white-space: normal; }
+:root[data-toolbar] #menubar { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 2px; }
+:root[data-toolbar] #menubar > button,
+:root[data-toolbar] #menubar .wide-only > button,
+:root[data-toolbar] #topbar .dropdown > button { width: 100%; text-align: left; }
+:root[data-toolbar] #menubar .sep { width: auto; height: 1px; margin: 4px 2px; }
+:root[data-toolbar] #blockFormat { width: 100%; }
+:root[data-toolbar] #menubar .fontsize { display: flex; }
+:root[data-toolbar] #menubar .fontsize button { flex: 1; }
+:root[data-toolbar] .btn-group { display: flex; }
+:root[data-toolbar] .btn-group button { flex: 1; }
+:root[data-toolbar] .bar-right { flex-direction: column; align-items: stretch; gap: 2px; border-top: 1px solid var(--line); padding-top: 6px; }
+:root[data-toolbar] #zoomReset { text-align: left; }
+/* Menus open beside the column, level with its top. */
+:root[data-toolbar] #topbar .dropdown { position: static; }
+:root[data-toolbar="left"] #topbar .menu { top: 0; left: calc(100% + 8px); right: auto; }
+:root[data-toolbar="right"] #topbar .menu { top: 0; right: calc(100% + 8px); left: auto; }
 
 button, select {
   font: inherit;
@@ -130,7 +211,8 @@ button.on { background: var(--accent-soft); color: var(--accent-text); }
 button.icon { font-size: 17px; line-height: 1; padding: 4px 6px; min-height: 28px; display: inline-flex; align-items: center; }
 button.icon svg { fill: currentColor; }
 #menubar { justify-content: center; }
-#menubar > button, #menubar .dropdown > button { padding: 4px 7px; }
+#menubar button, #menubar select, .bar-right > button, .bar-right > .dropdown > button { padding-top: 3px; padding-bottom: 3px; }
+#menubar > button, #menubar .dropdown > button { padding-left: 7px; padding-right: 7px; }
 select { border-color: var(--line); }
 .sep { width: 1px; height: 22px; background: var(--line); margin: 0 5px; }
 
@@ -171,10 +253,8 @@ select { border-color: var(--line); }
   background: var(--accent);
   vertical-align: 0;
 }
-.theme-dropdown { margin-left: auto; }
-#zoomReset { margin-left: auto; color: var(--muted); font-size: 12px; }
+#zoomReset { color: var(--muted); font-size: 12px; }
 #zoomReset[hidden] { display: none; }
-#zoomReset:not([hidden]) + .theme-dropdown { margin-left: 0; }
 .menu .eq-size { margin-left: auto; }
 .menu .eq-size button { display: inline-block; width: auto; text-align: center; }
 #eqScale { width: 52px; text-align: center; font: inherit; border: 0; border-left: 1px solid var(--line); border-right: 1px solid var(--line); padding: 3px 2px; }

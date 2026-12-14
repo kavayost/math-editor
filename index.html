@@ -8,9 +8,12 @@
 <script>
   // Pick light or dark before anything is drawn, so the page doesn't flash white.
   try {
-    var mode = JSON.parse(localStorage.getItem('math-editor:prefs:v1') || '{}').theme || 'light';
+    var saved = JSON.parse(localStorage.getItem('math-editor:prefs:v1') || '{}');
+    var mode = saved.theme || 'light';
     if (mode === 'auto') mode = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     document.documentElement.dataset.theme = mode;
+    // (and put the toolbar where it was, so it doesn't jump after loading)
+    if (saved.toolbar === 'left' || saved.toolbar === 'right') document.documentElement.dataset.toolbar = saved.toolbar;
   } catch (e) { /* default: light */ }
 </script>
 <link rel="stylesheet" href="vendor/mathquill/mathquill.css">
@@ -18,39 +21,14 @@
 </head>
 <body>
 
+<!-- One row: title + save status | tools | zoom + theme.
+     With "Toolbar: Left / Right" (Theme menu) the same bar becomes a column on that side. -->
 <header id="topbar">
-  <div class="row titlerow">
+  <div class="bar-left">
     <input id="title" value="Untitled document" spellcheck="false" aria-label="Document title">
-    <span id="status" aria-live="polite"></span>
-    <button data-action="zoomReset" id="zoomReset" hidden title="Page zoom: Ctrl + mouse wheel, Ctrl +/−. Click to reset (Ctrl+0)">100%</button>
-    <div class="dropdown theme-dropdown">
-      <button data-action="toggleTheme" id="themeToggle" aria-haspopup="true" title="Light/dark mode and accent colour"><span class="accent-dot"></span> Theme ▾</button>
-      <div class="menu theme-menu right" id="themeMenu" hidden>
-        <div class="menu-label">Mode</div>
-        <div class="seg mode-seg">
-          <button data-theme-mode="light">☀ Light</button>
-          <button data-theme-mode="dark">☾ Dark</button>
-          <button data-theme-mode="auto" title="Follow the Windows setting">Auto</button>
-        </div>
-        <div class="menu-label">Page layout</div>
-        <div class="seg mode-seg">
-          <button data-layout-mode="pages" title="A4 pages; a line shows where each printed page ends">▯ Pages</button>
-          <button data-layout-mode="infinite" title="One long page without page breaks, like Obsidian">↕ Infinite</button>
-        </div>
-        <div class="menu-label">Accent colour</div>
-        <div class="swatches" id="swatches"></div>
-        <label class="menu-row">Custom colour <input type="color" id="accentPicker"></label>
-        <label class="menu-row"><input type="checkbox" id="eqTint"> Tint equations with the colour</label>
-        <div class="menu-row">Equation size
-          <span class="fontsize eq-size">
-            <button data-action="eqScaleDown" title="Smaller equations">−</button>
-            <input id="eqScale" value="100%" aria-label="Equation size">
-            <button data-action="eqScaleUp" title="Bigger equations">+</button>
-          </span>
-        </div>
-        <button data-action="resetTheme">Reset to default</button>
-      </div>
-    </div>
+    <!-- Save status: just an icon in the top bar (hover for the details, click to save);
+         in the side column the text is shown too. -->
+    <button id="status" data-action="save" data-state="none" aria-live="polite"><span class="status-icon" aria-hidden="true"></span><span class="status-text"></span></button>
   </div>
   <div class="row" id="menubar">
     <div class="dropdown">
@@ -89,9 +67,11 @@
         <option value="28"><option value="36"><option value="48"><option value="72">
       </datalist>
     </span>
-    <button data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
-    <button data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
-    <button data-cmd="underline" title="Underline (Ctrl+U)"><u>U</u></button>
+    <span class="btn-group">
+      <button data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+      <button data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+      <button data-cmd="underline" title="Underline (Ctrl+U)"><u>U</u></button>
+    </span>
     <span class="sep"></span>
     <button data-action="insertImage" title="Insert a picture. You can also paste a screenshot (Ctrl+V) or drag a picture in.">Image</button>
     <span class="wide-only">
@@ -109,6 +89,44 @@
       </div>
     </div>
     <button data-action="help" title="Keyboard shortcuts">?</button>
+  </div>
+  <div class="bar-right">
+    <button data-action="zoomReset" id="zoomReset" hidden title="Page zoom: Ctrl + mouse wheel, Ctrl +/−. Click to reset (Ctrl+0)">100%</button>
+    <div class="dropdown theme-dropdown">
+      <button data-action="toggleTheme" id="themeToggle" aria-haspopup="true" title="Light/dark mode, accent colour, toolbar position"><span class="accent-dot"></span> Theme ▾</button>
+      <div class="menu theme-menu right" id="themeMenu" hidden>
+        <div class="menu-label">Mode</div>
+        <div class="seg mode-seg">
+          <button data-theme-mode="light">☀ Light</button>
+          <button data-theme-mode="dark">☾ Dark</button>
+          <button data-theme-mode="auto" title="Follow the Windows setting">Auto</button>
+        </div>
+        <div class="menu-label">Page layout</div>
+        <div class="seg mode-seg">
+          <button data-layout-mode="pages" title="A4 pages; a line shows where each printed page ends">▯ Pages</button>
+          <button data-layout-mode="infinite" title="One long page without page breaks, like Obsidian">↕ Infinite</button>
+        </div>
+        <div class="menu-label">Toolbar</div>
+        <div class="seg mode-seg">
+          <button data-toolbar-pos="left" title="A column on the left side of the screen">◧ Left</button>
+          <button data-toolbar-pos="top" title="A bar along the top">⬒ Top</button>
+          <button data-toolbar-pos="right" title="A column on the right side of the screen">◨ Right</button>
+        </div>
+        <div class="menu-note" id="toolbarNote" hidden>Not enough room beside the page right now, so the toolbar stays at the top. Make the window wider or zoom the page out (Ctrl −) and it moves to the side.</div>
+        <div class="menu-label">Accent colour</div>
+        <div class="swatches" id="swatches"></div>
+        <label class="menu-row">Custom colour <input type="color" id="accentPicker"></label>
+        <label class="menu-row"><input type="checkbox" id="eqTint"> Tint equations with the colour</label>
+        <div class="menu-row">Equation size
+          <span class="fontsize eq-size">
+            <button data-action="eqScaleDown" title="Smaller equations">−</button>
+            <input id="eqScale" value="100%" aria-label="Equation size">
+            <button data-action="eqScaleUp" title="Bigger equations">+</button>
+          </span>
+        </div>
+        <button data-action="resetTheme">Reset to default</button>
+      </div>
+    </div>
   </div>
 </header>
 

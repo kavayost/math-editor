@@ -40,5 +40,7 @@ Large pictures are scaled down to 1600 px wide. The `.tex` export shows a placeh
 
 **Theme ▾** (top right) switches between light, dark and "Auto" (follows Windows), sets the accent colour,
 and turns the light tint behind equations on or off. Printing and PDFs are always light.
+**Toolbar: Left / Top / Right** moves the toolbar into a column beside the page (the page itself doesn't move).
+If the window is too narrow for the column, the toolbar goes back to the top until there is room again.
 The browser remembers these settings, together with "Show LaTeX" and where the LaTeX box goes.
 They are kept per browser: if you copy the folder to another computer, or clear browsing data, you have to choose them again.
