@@ -35,50 +35,44 @@
   --panel-button-radius: 2px;  /* buttons and LaTeX box in that toolbar */
 }
 
-/* Dark mode, in the style of wolfwhale.com: a midnight-navy background, warm
-   off-white text, raised navy controls, pill-shaped buttons and an electric-blue
-   accent (the default blue becomes #0700ff in dark mode, see setAccent in app.js). */
+/* Dark mode, in the style of Ulysses (ulysses.app): calm charcoal greys with a
+   hint of warmth, soft off-white text, flat surfaces with hairline borders
+   instead of shadows, and Ulysses yellow as the accent (the default blue
+   becomes #ffcc00 in dark mode, see setAccent in app.js). */
 :root[data-theme="dark"] {
-  --bg: #01001c;
-  --surface: #08072a;
-  --surface-2: #04031f;
-  --hover: #1a1a33;
-  --press: #262646;
-  --paper: #0a0930;
-  --line: #222148;
-  --text: #dbd6d3;
-  --muted: #8e8aa6;
-  --shadow: rgba(0, 0, 0, .7);
+  --bg: #1f1f22;          /* around the page, like Ulysses' sidebars */
+  --surface: #27272b;     /* Ulysses' dark grey (#27272b) */
+  --surface-2: #222225;
+  --hover: #363534;       /* Ulysses' warm greys */
+  --press: #403f3e;
+  --paper: #27272b;       /* the editor sheet */
+  --line: #3a3938;
+  --text: #d9d6d1;
+  --muted: #8b8985;
+  --shadow: rgba(0, 0, 0, .5);
   color-scheme: dark;
-  --accent-soft: color-mix(in srgb, var(--accent) 30%, var(--surface));
-  --accent-hover: color-mix(in srgb, var(--accent) 80%, white);
-  --eq-tint: color-mix(in srgb, var(--accent) 22%, transparent);
-  --ok: #7ee2a8;
-  --warn: #ffd166;
-  --radius: 12px;
-  --btn-radius: 999px;
-  --radius-lg: 18px;
-  --shadow-pop: 0 0 0 1px rgba(255, 255, 255, .03), 0 12px 40px rgba(0, 0, 0, .6);
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  --accent-hover: color-mix(in srgb, var(--accent) 85%, white);
+  --eq-tint: color-mix(in srgb, var(--accent) 6%, transparent);
+  --page-break: #3a3938;
+  --ok: #00c675;          /* Ulysses green */
+  --warn: #e9714c;        /* Ulysses orange */
+  --radius: 8px;
+  --btn-radius: 6px;
+  --radius-lg: 12px;
+  --shadow-pop: 0 0 0 1px rgba(255, 255, 255, .04), 0 12px 32px rgba(0, 0, 0, .45);
 }
-/* A faint glow of the accent colour in the corner, like the site's background art. */
-:root[data-theme="dark"] body {
-  background:
-    radial-gradient(900px 600px at 100% 100%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
-    radial-gradient(700px 500px at 0% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%),
-    var(--bg);
-  background-attachment: fixed;
-}
-/* The top bar sits on the background itself, as the site's menu does. */
-:root[data-theme="dark"] #topbar {
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
-  backdrop-filter: blur(12px);
-  box-shadow: none;
-}
+/* Flat, like Ulysses: the top bar and the page are separated by hairlines only. */
+:root[data-theme="dark"] #topbar { background: var(--bg); box-shadow: none; border-bottom-color: #2c2c2f; }
 :root[data-theme="dark"] select,
-:root[data-theme="dark"] .fontsize { background: var(--hover); border-color: transparent; }
-:root[data-theme="dark"] #fontSize { border-color: var(--surface-2); }
-:root[data-theme="dark"] #doc { box-shadow: 0 0 0 1px var(--line), 0 20px 60px rgba(0, 0, 0, .5); }
-:root[data-theme="dark"] button.primary { padding: 7px 20px; }
+:root[data-theme="dark"] .fontsize { background: var(--surface); border-color: var(--line); }
+:root[data-theme="dark"] #doc { box-shadow: 0 0 0 1px #2f2f33; }
+:root[data-theme="dark"] #doc h1,
+:root[data-theme="dark"] #doc h2,
+:root[data-theme="dark"] #doc h3 { color: #f2efea; }
+:root[data-theme="dark"] ::selection { background: color-mix(in srgb, var(--accent) 32%, transparent); }
+:root[data-theme="dark"] #mathPanel { box-shadow: 0 -8px 24px rgba(0, 0, 0, .35); }
+:root[data-theme="dark"] #sidebar { box-shadow: none; }
 
 * { box-sizing: border-box; }
 

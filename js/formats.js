@@ -411,5 +411,6 @@
   window.Formats = {
     makeEq, makeImg, makeSizeSpan, sizeOf, sanitize, toInnerHtml, toHtmlFile,
     toMarkdown, markdownToHtml, toLatex, toPlain, plainToHtml, parseInline,
+    blocks, cleanText, imgWidth, // used by docx.js
   };
 })();

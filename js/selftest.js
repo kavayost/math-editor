@@ -348,17 +348,60 @@
     check('picture in LaTeX and text', App.serialize('tex').includes('\\fbox{\\textit{image}}') && App.serialize('txt').includes('[image]'));
     check('Markdown ![](...) opens as a picture', Formats.markdownToHtml('a ![](' + png + ') b').html.includes('<img'));
     check('unsafe picture address refused', !Formats.markdownToHtml('![](javascript:alert(1))').html.includes('<img') &&
-      !Formats.toInnerHtml(Object.assign(document.createElement('div'), { innerHTML: '<img src="javascript:x" onerror="x()">' })).includes('<img'));
+      !Formats.toInnerHtml(new DOMParser().parseFromString('<img src="javascript:x" onerror="x()">', 'text/html').body).includes('<img'));
     App.setDocument('<p>see ![x](y.png)</p>', 'Bang');
     check('"![...](...)" typed as text stays text', Formats.markdownToHtml(App.serialize('md')).html.includes('![x](y.png)') &&
       !Formats.markdownToHtml(App.serialize('md')).html.includes('<img'), App.serialize('md'));
+
+    // Word export: every command converts to well-formed Word equation XML with no LaTeX left over.
+    const NS = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+    const wellFormed = x => !new DOMParser().parseFromString('<r ' + NS + '>' + x + '</r>', 'application/xml').querySelector('parsererror');
+    const ommlText = x => x.replace(/<[^>]+>/g, '');
+    let docxBad = [];
+    for (const group of window.LATEX_COMMANDS) {
+      for (const item of group.items) {
+        const code = typeof item === 'string' ? item : item[0];
+        const o = Docx.latexToOmml(code);
+        if (!wellFormed(o) || /\\/.test(ommlText(o))) docxBad.push(code + ' → ' + ommlText(o));
+      }
+    }
+    check('Word: every LaTeX command converts', !docxBad.length, docxBad.join(' | '));
+    const om = l => Docx.latexToOmml(l);
+    check('Word: fraction', /<m:f><m:num>.*a.*<\/m:num><m:den>.*b.*<\/m:den><\/m:f>/.test(om('\\frac{a}{b}')));
+    check('Word: x^2_1 is one sub+sup', /<m:sSubSup><m:e><m:r><m:t xml:space="preserve">x<\/m:t><\/m:r><\/m:e><m:sub>.*1.*<\/m:sub><m:sup>.*2.*<\/m:sup>/.test(om('x^2_1')), om('x^2_1'));
+    check('Word: root with degree', /<m:rad><m:deg>.*3.*<\/m:deg><m:e>.*x.*<\/m:e><\/m:rad>/.test(om('\\sqrt[3]{x}')));
+    check('Word: brackets', /<m:begChr m:val="\("\/><m:endChr m:val="\)"\/>/.test(om('\\left(x+1\\right)')));
+    const intO = om('\\int_{0}^{1}x^{2}dx=\\frac{1}{3}');
+    check('Word: integral body stops at =', /<m:nary>.*<m:e>.*dx.*<\/m:e><\/m:nary>.*=.*<m:f>/.test(intO), ommlText(intO));
+    check('Word: lim gets its limit underneath', /<m:limLow><m:e>.*lim.*<\/m:e><m:lim>.*x.*→.*0.*<\/m:lim>/.test(om('\\lim_{x\\to 0}\\frac{\\sin x}{x}')));
+    check('Word: \\text keeps spaces', ommlText(om('\\text{if and only}')) === 'if and only');
+    check('Word: unknown command kept as text', ommlText(om('\\foo+1')) === 'foo+1');
+    check('Word: broken LaTeX still gives an equation', wellFormed(om('\\frac{1}{')) && wellFormed(om('}{\\left(')));
+
+    App.setDocument('<h1>Title</h1><p>Text <b>bold</b> <span class="eq" data-latex="\\sqrt{x}"></span> &amp; &lt;</p>' +
+      '<ol><li>one</li><li>two<ul><li>sub</li></ul></li></ol><hr><p><img src="' + png + '" width="40"></p>', 'Word test');
+    const blob = App.serialize('docx');
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const zipText = new TextDecoder().decode(bytes);
+    const part = (start, end) => { const i = zipText.indexOf(start); return i < 0 ? '' : zipText.slice(i, zipText.indexOf(end, i) + end.length); };
+    const docXml = part('<w:document', '</w:document>');
+    check('Word: file is a zip', bytes[0] === 0x50 && bytes[1] === 0x4b && zipText.includes('word/document.xml') && zipText.includes('word/media/image1.png'));
+    check('Word: document XML is well-formed', !!docXml && !new DOMParser().parseFromString(docXml, 'application/xml').querySelector('parsererror'));
+    check('Word: numbering and styles are well-formed', ['<w:numbering', '<w:styles', '<Types'].every(s => {
+      const x = part(s, '</' + s.slice(1) + '>');
+      return x && !new DOMParser().parseFromString(x, 'application/xml').querySelector('parsererror');
+    }));
+    check('Word: content', /Heading1/.test(docXml) && /<w:b\/>.*bold/.test(docXml) && /<m:oMath><m:rad>/.test(docXml) &&
+      /&amp; &lt;/.test(docXml) && /w:numId/.test(docXml) && /w:pBdr/.test(docXml) && /r:embed="rImg1"/.test(docXml));
+    check('Word: zip checksum', Docx.crc32(new TextEncoder().encode('123456789')) === 0xCBF43926);
 
     // Dark mode.
     App.setDocument('<p><span class="eq" data-latex="\\frac{1}{2}"></span></p>', 'Dark');
     App.setTheme('dark');
     const bodyBg = getComputedStyle(document.body).backgroundColor;
     const den = docEl.querySelector('.mq-denominator');
-    check('dark mode', document.documentElement.dataset.theme === 'dark' && bodyBg === 'rgb(1, 0, 28)', bodyBg);  // --bg in dark mode (#01001c)
+    check('dark mode', document.documentElement.dataset.theme === 'dark' && bodyBg === 'rgb(31, 31, 34)', bodyBg);  // --bg in dark mode (#1f1f22)
+    check('dark mode accent is Ulysses yellow', getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === '#ffcc00');
     check('fraction line visible in dark mode', !!den && getComputedStyle(den).borderTopColor === getComputedStyle(den).color, den && getComputedStyle(den).borderTopColor);
     App.setTheme('light');
     check('light mode back', getComputedStyle(document.body).backgroundColor === 'rgb(241, 243, 244)');

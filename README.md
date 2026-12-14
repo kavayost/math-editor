@@ -18,6 +18,7 @@ To use it on another computer, copy the whole folder (for example to OneDrive or
 | `js/app.js` | Editor behaviour: equations, shortcuts, saving, autosave |
 | `js/commands.js` | The list in the "Commands" panel. Add your own entries here |
 | `js/formats.js` | Conversion to and from Markdown, LaTeX, HTML and text |
+| `js/docx.js` | Word export, including LaTeX → Word equations |
 | `js/selftest.js` | Automatic checks: open `index.html?selftest` |
 | `vendor/` | MathQuill (the equation engine Abitti also uses) and jQuery |
 
@@ -25,9 +26,17 @@ To use it on another computer, copy the whole folder (for example to OneDrive or
 
 - **Save / Save as** writes `.md`, `.html`, `.tex` or `.txt`. Pick the type in the save dialog.
 - `.md` and `.html` reopen exactly as you saved them. `.tex` is export-only.
+- **File → Export as → Word (.docx)** makes a Word document. Equations become real Word equations
+  (you can still edit them in Word), and headings, lists, bold/italic, font sizes, divider lines and pictures come along.
+  Word files are export-only: keep the `.md` to go on editing here.
 - After the first save, every change is written to the file automatically (status bar: "All changes saved to …").
 - Closing the page with changes that aren't in a file shows the browser's "Leave site?" warning.
 - A backup is also kept in the browser, and it comes back when you reopen the page.
+
+**Which browser?** Use **Edge or Chrome**. Only they let a web page write into a file on your computer.
+In Firefox and Safari everything else works, but saving is different: every Ctrl+S downloads a new copy
+into your Downloads folder, and changes are not saved to the file automatically.
+(The backup in the browser still works there.)
 
 ## Pictures
 
@@ -38,6 +47,7 @@ Large pictures are scaled down to 1600 px wide. The `.tex` export shows a placeh
 
 ## Look
 
-**Theme ▾** (top right) switches between light, dark and "Auto" (follows Windows), sets the accent colour,
+**Theme ▾** (top right) switches between light, dark (styled after the Ulysses writing app: charcoal greys
+and a yellow accent) and "Auto" (follows Windows), sets the accent colour,
 and turns the light tint behind equations on or off. Printing and PDFs are always light.The browser remembers these settings, together with "Show LaTeX" and where the LaTeX box goes.
 They are kept per browser: if you copy the folder to another computer, or clear browsing data, you have to choose them again.

@@ -801,6 +801,10 @@
   //   saving = the loader plus "Saving…", saved = ✓ (with "Saved" for a moment
   //   right after saving), message = a short note such as "LaTeX copied".
   let savedFlashTimer = null;
+  // Firefox and Safari can't write into a file on the computer: there every
+  // save downloads a new copy, and there is no automatic saving to the file.
+  const NO_PICKER_NOTE = 'This browser can only download copies: each save is a new file in Downloads, with no auto-save. ' +
+    'In Edge or Chrome, Ctrl+S saves straight into the same file and keeps it up to date.';
   function updateStatus(message) {
     const before = statusEl.dataset.state;
     updateStatusNow(message);
@@ -828,7 +832,7 @@
     else if (state.fileHandle && state.fileDirty) { text = state.fileName + ' — unsaved changes (press Ctrl+S to save and turn on auto-save)'; st = 'unsaved'; }
     else { text = state.fileDirty ? state.fileName + ' — unsaved changes (Ctrl+S)' : 'Saved to ' + state.fileName; st = state.fileDirty ? 'unsaved' : 'saved'; }
     statusEl.dataset.state = st;
-    statusEl.title = text + ' · backup kept in this browser\nClick to save (Ctrl+S)';
+    statusEl.title = text + ' · backup kept in this browser\nClick to save (Ctrl+S)' + (window.showSaveFilePicker ? '' : '\n' + NO_PICKER_NOTE);
     // Only "Saving…" is shown as text; the other states are just the icon.
     textEl.textContent = st === 'saving' ? 'Saving…' : text + ' · backup kept in this browser';
   }
@@ -850,11 +854,14 @@
     html: { desc: 'Web page', mime: 'text/html', ext: '.html' },
     tex: { desc: 'LaTeX', mime: 'application/x-tex', ext: '.tex' },
     txt: { desc: 'Plain text', mime: 'text/plain', ext: '.txt' },
+    // Export only: Word files can't be opened again here.
+    docx: { desc: 'Word document', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ext: '.docx' },
   };
 
   function serialize(fmt) {
     const title = titleEl.value.trim();
     switch (fmt) {
+      case 'docx': return window.Docx.build(docEl, title); // a Blob
       case 'md': return F.toMarkdown(docEl, title);
       case 'tex': return F.toLatex(docEl, title);
       case 'html': return F.toHtmlFile(docEl, title);
@@ -867,7 +874,7 @@
     const x = m ? m[1].toLowerCase() : '';
     if (x === 'markdown') return 'md';
     if (x === 'htm') return 'html';
-    return TYPES[x] ? x : 'md';
+    return TYPES[x] && x !== 'docx' ? x : 'md';
   }
 
   const baseName = () => (titleEl.value.trim() || 'document').replace(/[\\/:*?"<>|]+/g, '_');
@@ -1067,7 +1074,11 @@
     state.fileName = baseName() + '.md';
     state.fileDirty = false;
     autosave();
-    updateStatus();
+    if (!window.showSaveFilePicker) {
+      updateStatus('Downloaded ' + state.fileName + ' — use Edge or Chrome to save into the file with auto-save (hover for more)');
+      statusEl.title = NO_PICKER_NOTE;
+      setTimeout(() => updateStatus(), 6000);
+    } else updateStatus();
   }
 
   async function exportAs(fmt) {
@@ -1092,7 +1103,8 @@
   }
 
   function download(fmt) {
-    const blob = new Blob([serialize(fmt)], { type: TYPES[fmt].mime + ';charset=utf-8' });
+    const data = serialize(fmt);
+    const blob = data instanceof Blob ? data : new Blob([data], { type: TYPES[fmt].mime + ';charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = baseName() + TYPES[fmt].ext;
@@ -1538,7 +1550,7 @@
 
   // ---------- Preferences (remembered in this browser) ----------
   const DEFAULT_ACCENT = '#1a73e8';
-  const DARK_ACCENT = '#0700ff'; // the default blue in dark mode (wolfwhale.com's electric blue)
+  const DARK_ACCENT = '#ffcc00'; // the default blue in dark mode (Ulysses yellow)
   const ACCENTS = ['#1a73e8', '#0b8043', '#00897b', '#8430ce', '#c2185b',
                    '#d93025', '#e37400', '#f9ab00', '#5f6368', '#202124'];
   const prefs = { showLatex: false, latexPos: 'bottom', accent: DEFAULT_ACCENT, eqTint: true, theme: 'light' };
@@ -1560,7 +1572,7 @@
     hex = hex.toLowerCase();
     prefs.accent = hex;
     const dark = document.documentElement.dataset.theme === 'dark';
-    // Dark mode (wolfwhale.com style) shows the default blue as electric blue.
+    // Dark mode (Ulysses style) shows the default blue as Ulysses yellow.
     const shown = dark && hex === DEFAULT_ACCENT ? DARK_ACCENT : hex;
     // Light colours (yellow, orange…) need dark text on top and a darker shade for text.
     const lin = c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
