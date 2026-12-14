@@ -358,7 +358,7 @@
     App.setTheme('dark');
     const bodyBg = getComputedStyle(document.body).backgroundColor;
     const den = docEl.querySelector('.mq-denominator');
-    check('dark mode', document.documentElement.dataset.theme === 'dark' && bodyBg === 'rgb(20, 21, 23)', bodyBg);
+    check('dark mode', document.documentElement.dataset.theme === 'dark' && bodyBg === 'rgb(1, 0, 28)', bodyBg);  // --bg in dark mode (#01001c)
     check('fraction line visible in dark mode', !!den && getComputedStyle(den).borderTopColor === getComputedStyle(den).color, den && getComputedStyle(den).borderTopColor);
     App.setTheme('light');
     check('light mode back', getComputedStyle(document.body).backgroundColor === 'rgb(241, 243, 244)');

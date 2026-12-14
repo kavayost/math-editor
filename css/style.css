@@ -24,7 +24,8 @@
   --warn: #e37400;        /* "not saved yet" dot */
   /* Shared sizes, so every part of the app matches. */
   --control-h: 30px;      /* buttons, selects and text boxes in the top bar */
-  --radius: 6px;          /* buttons, inputs, cards */
+  --radius: 6px;          /* inputs, cards */
+  --btn-radius: 6px;      /* buttons, selects, the title and search boxes (pills in dark mode) */
   --radius-lg: 10px;      /* menus, popups, dialogs */
   --shadow-pop: 0 1px 2px rgba(0, 0, 0, .06), 0 8px 24px rgba(0, 0, 0, .12);
   --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);  /* focused text box */
@@ -34,25 +35,50 @@
   --panel-button-radius: 2px;  /* buttons and LaTeX box in that toolbar */
 }
 
+/* Dark mode, in the style of wolfwhale.com: a midnight-navy background, warm
+   off-white text, raised navy controls, pill-shaped buttons and an electric-blue
+   accent (the default blue becomes #0700ff in dark mode, see setAccent in app.js). */
 :root[data-theme="dark"] {
-  --bg: #141517;
-  --surface: #1f2023;
-  --surface-2: #17181a;
-  --hover: #2c2e32;
-  --press: #36383d;
-  --paper: #1c1d20;
-  --line: #3a3d42;
-  --text: #e4e5e7;
-  --muted: #9aa0a6;
-  --shadow: rgba(0, 0, 0, .6);
+  --bg: #01001c;
+  --surface: #08072a;
+  --surface-2: #04031f;
+  --hover: #1a1a33;
+  --press: #262646;
+  --paper: #0a0930;
+  --line: #222148;
+  --text: #dbd6d3;
+  --muted: #8e8aa6;
+  --shadow: rgba(0, 0, 0, .7);
   color-scheme: dark;
-  --accent-soft: color-mix(in srgb, var(--accent) 24%, var(--surface));
-  --accent-hover: color-mix(in srgb, var(--accent) 84%, white);
-  --eq-tint: color-mix(in srgb, var(--accent) 15%, transparent);
-  --ok: #81c995;
-  --warn: #fdd663;
-  --shadow-pop: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .5);
+  --accent-soft: color-mix(in srgb, var(--accent) 30%, var(--surface));
+  --accent-hover: color-mix(in srgb, var(--accent) 80%, white);
+  --eq-tint: color-mix(in srgb, var(--accent) 22%, transparent);
+  --ok: #7ee2a8;
+  --warn: #ffd166;
+  --radius: 12px;
+  --btn-radius: 999px;
+  --radius-lg: 18px;
+  --shadow-pop: 0 0 0 1px rgba(255, 255, 255, .03), 0 12px 40px rgba(0, 0, 0, .6);
 }
+/* A faint glow of the accent colour in the corner, like the site's background art. */
+:root[data-theme="dark"] body {
+  background:
+    radial-gradient(900px 600px at 100% 100%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    radial-gradient(700px 500px at 0% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+}
+/* The top bar sits on the background itself, as the site's menu does. */
+:root[data-theme="dark"] #topbar {
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: none;
+}
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] .fontsize { background: var(--hover); border-color: transparent; }
+:root[data-theme="dark"] #fontSize { border-color: var(--surface-2); }
+:root[data-theme="dark"] #doc { box-shadow: 0 0 0 1px var(--line), 0 20px 60px rgba(0, 0, 0, .5); }
+:root[data-theme="dark"] button.primary { padding: 7px 20px; }
 
 * { box-sizing: border-box; }
 
@@ -73,7 +99,7 @@ button, select {
   color: inherit;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: var(--radius);
+  border-radius: var(--btn-radius);
   padding: 4px 8px;
   cursor: pointer;
   transition: background-color .12s, color .12s, border-color .12s, box-shadow .12s, opacity .12s;
@@ -144,7 +170,7 @@ button.icon svg { fill: currentColor; }
   font-weight: 500;
   height: var(--control-h);
   border: 1px solid transparent;
-  border-radius: var(--radius);
+  border-radius: var(--btn-radius);
   background: transparent;
   padding: 0 8px;
   flex: 0 1 auto;
@@ -199,7 +225,7 @@ button.icon svg { fill: currentColor; }
 .saving-loader {
   --uib-size: 14px;
   --uib-speed: 0.8s;
-  --uib-color: var(--accent);
+  --uib-color: var(--accent-text);  /* (the lighter shade in dark mode, so it shows on navy) */
   position: relative;
   height: var(--uib-size);
   width: var(--uib-size);
@@ -443,7 +469,7 @@ body.resizing, body.resizing * { cursor: nwse-resize !important; user-select: no
   align-items: stretch;
   height: var(--control-h);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--btn-radius);
   overflow: hidden;
   background: var(--surface);
 }
@@ -598,10 +624,10 @@ body.show-latex #doc .eq.active::after { color: var(--accent-text); padding-top:
   padding: 2px;
   background: var(--surface-2);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--btn-radius);
   font-size: 12px;
 }
-.seg button { padding: 3px 9px; font-size: 12px; border: 0; border-radius: calc(var(--radius) - 2px); color: var(--muted); }
+.seg button { padding: 3px 9px; font-size: 12px; border: 0; border-radius: calc(var(--btn-radius) - 2px); color: var(--muted); }
 .seg button:hover { color: var(--text); }
 .seg button.on,
 #mathPanel .seg button.on { background: var(--surface); color: var(--accent-text); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .12), 0 0 0 1px var(--line); }
@@ -665,7 +691,7 @@ body.sidebar-open #mathPanel { left: calc((100% - 360px) / 2); width: min(980px,
   height: 34px;
   padding: 0 10px;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--btn-radius);
   transition: border-color .12s, box-shadow .12s;
 }
 #cmdList { overflow-y: auto; overflow-x: hidden; flex: 1; margin: 0 -12px; padding: 0 12px 12px; }
@@ -749,7 +775,7 @@ kbd {
   #doc hr { border-top-color: #000; }
   #topbar, #mathPanel, #sidebar, dialog, #acPopup, #imgHandle { display: none !important; }
   body.sidebar-open #scroller { padding-right: 0; }
-  body { background: #fff; }
+  body, :root[data-theme="dark"] body { background: #fff !important; }
   #scroller { padding: 0; }
   #doc { box-shadow: none; padding: 0; min-height: 0; max-width: none; zoom: 1; }
   #doc .eq, #doc .eq:hover { background: none !important; }
@@ -757,6 +783,10 @@ kbd {
   body.show-latex #doc .eq::after { display: none; }
 }
 
+/* "Animation effects" turned off in Windows: no sliding or fading. The saving
+   loader keeps moving, because there its movement is the message. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  *:not(.saving-loader),
+  *:not(.saving-loader__dot)::before,
+  *:not(.saving-loader__dot)::after { animation: none !important; transition: none !important; }
 }

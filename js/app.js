@@ -1538,6 +1538,7 @@
 
   // ---------- Preferences (remembered in this browser) ----------
   const DEFAULT_ACCENT = '#1a73e8';
+  const DARK_ACCENT = '#0700ff'; // the default blue in dark mode (wolfwhale.com's electric blue)
   const ACCENTS = ['#1a73e8', '#0b8043', '#00897b', '#8430ce', '#c2185b',
                    '#d93025', '#e37400', '#f9ab00', '#5f6368', '#202124'];
   const prefs = { showLatex: false, latexPos: 'bottom', accent: DEFAULT_ACCENT, eqTint: true, theme: 'light' };
@@ -1558,18 +1559,22 @@
     if (!/^#[0-9a-f]{6}$/i.test(hex || '')) hex = DEFAULT_ACCENT;
     hex = hex.toLowerCase();
     prefs.accent = hex;
+    const dark = document.documentElement.dataset.theme === 'dark';
+    // Dark mode (wolfwhale.com style) shows the default blue as electric blue.
+    const shown = dark && hex === DEFAULT_ACCENT ? DARK_ACCENT : hex;
     // Light colours (yellow, orange…) need dark text on top and a darker shade for text.
     const lin = c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-    const [r, g, b] = [1, 3, 5].map(i => lin(parseInt(hex.slice(i, i + 2), 16) / 255));
+    const [r, g, b] = [1, 3, 5].map(i => lin(parseInt(shown.slice(i, i + 2), 16) / 255));
     const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     const whiteText = 1.05 / (lum + 0.05) >= (lum + 0.05) / 0.05;
-    const dark = document.documentElement.dataset.theme === 'dark';
     const root = document.documentElement.style;
-    root.setProperty('--accent', hex);
+    root.setProperty('--accent', shown);
     root.setProperty('--on-accent', whiteText ? '#fff' : '#202124');
-    root.setProperty('--accent-text', dark ? `color-mix(in srgb, ${hex} 65%, white)`
+    root.setProperty('--accent-text', dark ? `color-mix(in srgb, ${shown} 65%, white)`
       : whiteText ? hex : `color-mix(in srgb, ${hex} 50%, black)`);
-    $('accentPicker').value = hex;
+    const defaultSwatch = $('swatches').querySelector(`[data-accent="${DEFAULT_ACCENT}"]`);
+    if (defaultSwatch) defaultSwatch.style.background = dark ? DARK_ACCENT : DEFAULT_ACCENT;
+    $('accentPicker').value = shown;
     $('swatches').querySelectorAll('button').forEach(s => s.classList.toggle('on', s.dataset.accent === hex));
     savePrefs();
   }
