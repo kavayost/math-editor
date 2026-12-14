@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Math Editor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>window.__errors = []; window.addEventListener('error', function (e) { window.__errors.push(String(e.message)); });</script>
+<script>
+  // Pick light or dark before anything is drawn, so the page doesn't flash white.
+  try {
+    var mode = JSON.parse(localStorage.getItem('math-editor:prefs:v1') || '{}').theme || 'light';
+    if (mode === 'auto') mode = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = mode;
+  } catch (e) { /* default: light */ }
+</script>
+<link rel="stylesheet" href="vendor/mathquill/mathquill.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header id="topbar">
+  <div class="row titlerow">
+    <input id="title" value="Untitled document" spellcheck="false" aria-label="Document title">
+    <span id="status" aria-live="polite"></span>
+    <button data-action="zoomReset" id="zoomReset" hidden title="Page zoom: Ctrl + mouse wheel, Ctrl +/−. Click to reset (Ctrl+0)">100%</button>
+    <div class="dropdown theme-dropdown">
+      <button data-action="toggleTheme" id="themeToggle" aria-haspopup="true" title="Light/dark mode and accent colour"><span class="accent-dot"></span> Theme ▾</button>
+      <div class="menu theme-menu right" id="themeMenu" hidden>
+        <div class="menu-label">Mode</div>
+        <div class="seg mode-seg">
+          <button data-theme-mode="light">☀ Light</button>
+          <button data-theme-mode="dark">☾ Dark</button>
+          <button data-theme-mode="auto" title="Follow the Windows setting">Auto</button>
+        </div>
+        <div class="menu-label">Page layout</div>
+        <div class="seg mode-seg">
+          <button data-layout-mode="pages" title="A4 pages; a line shows where each printed page ends">▯ Pages</button>
+          <button data-layout-mode="infinite" title="One long page without page breaks, like Obsidian">↕ Infinite</button>
+        </div>
+        <div class="menu-label">Accent colour</div>
+        <div class="swatches" id="swatches"></div>
+        <label class="menu-row">Custom colour <input type="color" id="accentPicker"></label>
+        <label class="menu-row"><input type="checkbox" id="eqTint"> Tint equations with the colour</label>
+        <div class="menu-row">Equation size
+          <span class="fontsize eq-size">
+            <button data-action="eqScaleDown" title="Smaller equations">−</button>
+            <input id="eqScale" value="100%" aria-label="Equation size">
+            <button data-action="eqScaleUp" title="Bigger equations">+</button>
+          </span>
+        </div>
+        <button data-action="resetTheme">Reset to default</button>
+      </div>
+    </div>
+  </div>
+  <div class="row" id="menubar">
+    <div class="dropdown">
+      <button data-action="toggleFileMenu" aria-haspopup="true">File ▾</button>
+      <div class="menu menu-list" id="fileMenu" hidden>
+        <button data-action="new">New</button>
+        <button data-action="open">Open… <kbd>Ctrl+O</kbd></button>
+        <button data-action="save">Save <kbd>Ctrl+S</kbd></button>
+        <button data-action="saveAs">Save as… <kbd>Ctrl+Shift+S</kbd></button>
+        <div class="menu-sep"></div>
+        <div class="menu-label">Recent <button data-action="clearRecent" class="menu-label-btn" title="Empty the Recent list (the files stay on your computer)">Clear</button></div>
+        <div id="recentList"></div>
+        <div class="menu-sep"></div>
+        <div class="menu-label">Export as</div>
+        <button data-export="md">Markdown (.md)</button>
+        <button data-export="tex">LaTeX (.tex)</button>
+        <button data-export="html">Web page (.html)</button>
+        <button data-export="txt">Plain text (.txt)</button>
+        <button data-export="pdf">PDF / Print… <kbd>Ctrl+P</kbd></button>
+      </div>
+    </div>
+    <span class="sep"></span>
+    <select id="blockFormat" title="Text style">
+      <option value="p">Normal text</option>
+      <option value="h1">Heading 1</option>
+      <option value="h2">Heading 2</option>
+      <option value="h3">Heading 3</option>
+    </select>
+    <span class="fontsize" title="Font size (pt)">
+      <button data-action="sizeDown" title="Smaller (Ctrl+Shift+,)">−</button>
+      <input id="fontSize" list="fontSizes" value="12" inputmode="decimal" aria-label="Font size">
+      <button data-action="sizeUp" title="Larger (Ctrl+Shift+.)">+</button>
+      <datalist id="fontSizes">
+        <option value="8"><option value="9"><option value="10"><option value="11"><option value="12">
+        <option value="14"><option value="16"><option value="18"><option value="20"><option value="24">
+        <option value="28"><option value="36"><option value="48"><option value="72">
+      </datalist>
+    </span>
+    <button data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+    <button data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+    <button data-cmd="underline" title="Underline (Ctrl+U)"><u>U</u></button>
+    <span class="sep"></span>
+    <button data-action="insertImage" title="Insert a picture. You can also paste a screenshot (Ctrl+V) or drag a picture in.">Image</button>
+    <span class="wide-only">
+      <button data-action="toggleCommands" data-keep-eq title="List of LaTeX commands (Ctrl+Shift+L)">Commands</button>
+      <button data-action="toggleLatex" title="Show the LaTeX code under every equation">Show LaTeX</button>
+      <button data-action="toggleSource" data-keep-eq title="Live LaTeX / Markdown of the whole document">Source</button>
+    </span>
+    <!-- In a narrow window (split screen) the three buttons above fold into this menu. -->
+    <div class="dropdown narrow-only">
+      <button data-action="toggleViewMenu" aria-haspopup="true">View ▾</button>
+      <div class="menu menu-list" id="viewMenu" hidden>
+        <button data-action="toggleCommands" data-keep-eq>LaTeX commands <kbd>Ctrl+Shift+L</kbd></button>
+        <button data-action="toggleLatex">Show LaTeX under equations</button>
+        <button data-action="toggleSource" data-keep-eq>Document source</button>
+      </div>
+    </div>
+    <button data-action="help" title="Keyboard shortcuts">?</button>
+  </div>
+</header>
+
+<main id="scroller">
+  <article id="doc" contenteditable="true" spellcheck="true"></article>
+</main>
+
+<section id="mathPanel" hidden aria-label="Equation tools">
+  <div class="panel-top">
+    <div id="symbols"></div>
+    <div class="panel-controls">
+      <button data-action="toggleCommands" title="List of LaTeX commands (Ctrl+Shift+L)">Commands</button>
+      <span class="seg" title="Where the LaTeX box is shown">
+        <span class="seg-label">LaTeX:</span>
+        <button data-latexpos="bottom" title="Show the LaTeX box here at the bottom">Bottom</button>
+        <button data-latexpos="side" title="Show the LaTeX box in the side panel">Side</button>
+        <button data-latexpos="hidden" title="Don't show the LaTeX box">Hide</button>
+      </span>
+    </div>
+  </div>
+  <div id="latexSlotBottom">
+    <div class="latex-row" id="latexRow">
+      <label for="latexInput">LaTeX</label>
+      <textarea id="latexInput" rows="1" spellcheck="false"></textarea>
+      <div class="latex-buttons">
+        <button data-action="copyLatex" title="Copy the LaTeX code">Copy</button>
+        <button data-latexpos="bottom" class="side-only" title="Move the LaTeX box back to the bottom">To bottom</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<aside id="sidebar" hidden>
+  <div class="tabs">
+    <button data-tab="commands">LaTeX commands</button>
+    <button data-tab="source">Document source</button>
+    <button data-action="closeSidebar" class="close" title="Close (Esc)">✕</button>
+  </div>
+  <div id="latexSlotSide"></div>
+  <div class="tab" id="tab-commands">
+    <input id="cmdSearch" type="search" placeholder="Search: fraction, sum, alpha, ≤ …" spellcheck="false" autocomplete="off">
+    <p class="hint">Click a command to put it into the equation. If no equation is open, a new one is started.</p>
+    <div id="cmdList"></div>
+  </div>
+  <div class="tab" id="tab-source" hidden>
+    <div class="source-bar">
+      <select id="sourceFormat">
+        <option value="tex">LaTeX</option>
+        <option value="md">Markdown</option>
+        <option value="html">HTML</option>
+        <option value="txt">Plain text</option>
+      </select>
+      <button data-action="copySource">Copy</button>
+      <span class="hint">Updates live as you type</span>
+    </div>
+    <textarea id="sourceView" readonly spellcheck="false"></textarea>
+  </div>
+</aside>
+
+<dialog id="helpDialog">
+  <h2>Keyboard shortcuts</h2>
+  <table>
+    <tr><th colspan="2">Document</th></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Insert equation (or close the open equation)</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Undo / redo (also inside equations)</td></tr>
+    <tr><td><kbd>←</kbd> <kbd>→</kbd> next to an equation</td><td>Step into the equation</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>V</kbd></td><td>Paste text, equations or a screenshot</td></tr>
+    <tr><td>Click a picture</td><td>Drag the corner to resize, <kbd>Delete</kbd> removes it</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Save</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td>Save as (choose .md, .html, .tex or .txt)</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Open</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>Print / save as PDF</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd></td><td>Bold / italic / underline</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>.</kbd> / <kbd>,</kbd></td><td>Bigger / smaller text</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>8</kbd> / <kbd>7</kbd></td><td>Bulleted / numbered list</td></tr>
+    <tr><td><code>___</code> or <code>---</code> then <kbd>Enter</kbd></td><td>Divider line (to separate assignments)</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+mouse wheel, <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>-</kbd></td><td>Zoom the page (toolbars stay the same size); <kbd>Ctrl</kbd>+<kbd>0</kbd> resets</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd></td><td>LaTeX command list</td></tr>
+    <tr><th colspan="2">Inside an equation (same as Abitti)</th></tr>
+    <tr><td><kbd>/</kbd></td><td>Fraction</td></tr>
+    <tr><td><kbd>*</kbd></td><td>Multiplication dot</td></tr>
+    <tr><td><kbd>^</kbd></td><td>Exponent</td></tr>
+    <tr><td><kbd>_</kbd></td><td>Subscript</td></tr>
+    <tr><td><kbd>Tab</kbd></td><td>Next box (e.g. numerator → denominator); at the end, leave the equation</td></tr>
+    <tr><td><kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>The same, to the left</td></tr>
+    <tr><td><kbd>\</kbd></td><td>Type a command name, choose with <kbd>↑</kbd> <kbd>↓</kbd>, insert with <kbd>Enter</kbd> or <kbd>Tab</kbd></td></tr>
+    <tr><td><kbd>Enter</kbd></td><td>New equation on the next line</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Close the equation</td></tr>
+    <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Move; at the edge, leave the equation</td></tr>
+    <tr><td>type <code>sqrt</code>, <code>nthroot</code>, <code>pi</code>, <code>sum</code>, <code>int</code>, <code>alpha</code>…</td><td>Turns into the symbol</td></tr>
+    <tr><td>type <code>sin</code>, <code>cos</code>, <code>log</code>, <code>ln</code>, <code>lim</code>…</td><td>Function names are set upright automatically</td></tr>
+  </table>
+  <form method="dialog"><button class="primary">Close</button></form>
+</dialog>
+
+<input type="file" id="fileInput" accept=".md,.markdown,.html,.htm,.txt" hidden>
+<input type="file" id="imageInput" accept="image/*" hidden>
+<div id="acPopup" data-keep-eq hidden></div>
+<div id="imgHandle" hidden title="Drag to resize"></div>
+<pre id="selftest" hidden></pre>
+
+<script src="vendor/jquery.min.js"></script>
+<script src="vendor/mathquill/mathquill.min.js"></script>
+<script src="js/formats.js"></script>
+<script src="js/commands.js"></script>
+<script src="js/app.js"></script>
+<script src="js/selftest.js"></script>
+</body>
+</html>

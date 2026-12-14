@@ -1,0 +1,581 @@
+:root {
+  /* Light mode colours. Dark mode overrides them below. */
+  --bg: #f1f3f4;          /* behind the page */
+  --surface: #fff;        /* toolbars, menus, panels */
+  --surface-2: #f8f9fa;   /* slightly darker boxes inside panels */
+  --hover: #f1f3f4;
+  --press: #e8eaed;
+  --paper: #fff;          /* the document page */
+  --line: #dadce0;
+  --text: #202124;
+  --muted: #5f6368;
+  --shadow: rgba(60, 64, 67, .3);
+  color-scheme: light;
+  /* The accent colour is chosen in the "Theme" menu; app.js sets --accent,
+     --on-accent and --accent-text. All other shades are mixed from it. */
+  --accent: #1a73e8;
+  --on-accent: #fff;            /* text on an accent background */
+  --accent-text: var(--accent); /* accent-coloured text (darker for light colours) */
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  --accent-hover: color-mix(in srgb, var(--accent) 86%, black);
+  --eq-tint: color-mix(in srgb, var(--accent) 7%, transparent); /* equation background */
+  --ease: cubic-bezier(.2, .7, .3, 1);
+  /* Corner roundness. 0 = square corners. */
+  --eq-radius: 2px;      /* equation box in the document */
+  --panel-radius: 3px;   /* bottom equation toolbar */
+  --panel-button-radius: 2px;  /* buttons and LaTeX box in that toolbar */
+}
+
+:root[data-theme="dark"] {
+  --bg: #141517;
+  --surface: #1f2023;
+  --surface-2: #17181a;
+  --hover: #2c2e32;
+  --press: #36383d;
+  --paper: #1c1d20;
+  --line: #3a3d42;
+  --text: #e4e5e7;
+  --muted: #9aa0a6;
+  --shadow: rgba(0, 0, 0, .6);
+  color-scheme: dark;
+  --accent-soft: color-mix(in srgb, var(--accent) 24%, var(--surface));
+  --accent-hover: color-mix(in srgb, var(--accent) 84%, white);
+  --eq-tint: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+}
+input, textarea { color: inherit; background: var(--surface); }
+
+/* ---------- Top bar ---------- */
+#topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  padding: 6px 12px 4px;
+}
+.row { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.titlerow { gap: 12px; margin-bottom: 4px; }
+#title {
+  font: inherit;
+  font-size: 18px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 3px 6px;
+  min-width: 240px;
+}
+#title:hover { border-color: var(--line); }
+#title:focus { outline: none; border-color: var(--accent); }
+#status {
+  color: var(--muted);
+  font-size: 12px;
+  /* Always one line: in a narrow window the end is cut off with "…" (hover shows it all). */
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.titlerow { flex-wrap: nowrap; }
+.titlerow > * { flex-shrink: 0; }
+.titlerow > #status { flex-shrink: 1; }
+
+/* The View menu only exists in a narrow window; there it replaces the three buttons. */
+.narrow-only { display: none; }
+.wide-only { display: contents; }
+
+/* ---------- Narrow window (split screen) ---------- */
+@media (max-width: 860px) {
+  #topbar { padding: 3px 8px 2px; }
+  .titlerow { gap: 8px; margin-bottom: 0; }
+  #title { font-size: 15px; min-width: 0; width: 34vw; padding: 2px 4px; }
+  .wide-only { display: none; }
+  .narrow-only { display: block; }
+  #menubar { flex-wrap: nowrap; }
+  #viewMenu { left: auto; right: 0; }
+  #menubar .sep { margin: 0 2px; }
+  #menubar > button, #menubar .dropdown > button { padding: 3px 6px; }
+  #blockFormat { padding: 3px 2px; }
+  .fontsize button { padding: 2px 6px; }
+  #fontSize { width: 34px; }
+}
+
+button, select {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 4px 8px;
+  cursor: pointer;
+  transition: background-color .12s, color .12s, border-color .12s, box-shadow .12s, opacity .12s;
+}
+select { background: var(--surface); }
+button:hover, select:hover { background: var(--hover); }
+button:active { background: var(--press); }
+button:disabled { opacity: .35; cursor: default; background: transparent; }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.primary { background: var(--accent); color: var(--on-accent); }
+button.primary:hover { background: var(--accent-hover); }
+button.on { background: var(--accent-soft); color: var(--accent-text); }
+button.icon { font-size: 17px; line-height: 1; padding: 4px 6px; min-height: 28px; display: inline-flex; align-items: center; }
+button.icon svg { fill: currentColor; }
+#menubar { justify-content: center; }
+#menubar > button, #menubar .dropdown > button { padding: 4px 7px; }
+select { border-color: var(--line); }
+.sep { width: 1px; height: 22px; background: var(--line); margin: 0 5px; }
+
+.dropdown { position: relative; }
+.menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .15);
+  padding: 4px;
+  min-width: 200px;
+  z-index: 20;
+  animation: pop .12s var(--ease);
+}
+.menu button { display: block; width: 100%; text-align: left; }
+.menu-sep { height: 1px; background: var(--line); margin: 4px 2px 6px; }
+.menu-list { min-width: 250px; }
+.menu-list .menu-label { margin: 2px 8px 2px; }
+.menu-list button { display: flex; align-items: center; gap: 16px; }
+.menu-list .menu-label { display: flex; align-items: center; }
+.menu-list .menu-label-btn { display: inline; width: auto; margin-left: auto; padding: 0 4px; font-size: 11px; color: var(--muted); }
+#recentList button { overflow: hidden; }
+#recentList kbd { flex: none; }
+.menu-empty { font-size: 12px; color: var(--muted); padding: 2px 8px 4px; }
+.menu-list button.on { background: var(--accent-soft); color: var(--accent-text); }
+.menu-list kbd { margin-left: auto; border: 0; background: none; padding: 0; color: var(--muted); font: 12px "Segoe UI", system-ui, sans-serif; }
+@keyframes pop { from { opacity: 0; transform: translateY(-4px); } }
+
+/* ---------- Theme menu ---------- */
+.accent-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: 0;
+}
+.theme-dropdown { margin-left: auto; }
+#zoomReset { margin-left: auto; color: var(--muted); font-size: 12px; }
+#zoomReset[hidden] { display: none; }
+#zoomReset:not([hidden]) + .theme-dropdown { margin-left: 0; }
+.menu .eq-size { margin-left: auto; }
+.menu .eq-size button { display: inline-block; width: auto; text-align: center; }
+#eqScale { width: 52px; text-align: center; font: inherit; border: 0; border-left: 1px solid var(--line); border-right: 1px solid var(--line); padding: 3px 2px; }
+#eqScale:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+.menu.right { left: auto; right: 0; }
+.theme-menu { padding: 8px; min-width: 240px; }
+.menu-label { font-size: 12px; color: var(--muted); margin: 0 2px 6px; }
+.menu .mode-seg { display: flex; margin-bottom: 12px; }
+.menu .mode-seg button { flex: 1; text-align: center; padding: 4px 6px; }
+.swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 8px; }
+.menu .swatches button {
+  width: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  padding: 0;
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.menu .swatches button:hover { transform: scale(1.1); }
+.menu .swatches button.on { box-shadow: 0 0 0 2px var(--text); }
+.menu-row { display: flex; align-items: center; gap: 8px; padding: 4px 2px; cursor: pointer; }
+.menu-row input[type="color"] { margin-left: auto; width: 36px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+.theme-menu > button { margin-top: 4px; color: var(--muted); }
+
+/* ---------- Page ---------- */
+#scroller { padding: 24px 16px 200px; }
+
+#doc {
+  max-width: 794px;   /* A4 width */
+  min-height: 1123px; /* A4 height */
+  margin: 0 auto;
+  background: var(--paper);
+  box-shadow: 0 1px 3px var(--shadow);
+  padding: 72px 80px;
+  font-family: Calibri, "Segoe UI", Arial, sans-serif;
+  font-size: 12pt;
+  line-height: 1.6;
+  outline: none;
+  overflow-wrap: break-word;
+  caret-color: var(--accent);
+  zoom: var(--doc-zoom, 1);  /* page zoom: Ctrl + wheel, Ctrl +/- */
+}
+#doc p { margin: 0 0 .6em; }
+
+/* Divider line: type ___ (or ---) on its own line and press Enter. */
+#doc hr {
+  border: 0;
+  border-top: 1.5px solid var(--text);  /* black (white-ish in dark mode, so it stays visible) */
+  margin: 1em 0;
+}
+
+/* ---------- Page layout: "Pages" (default) or "Infinite" ----------
+   Pages: an A4 sheet. app.js (fitPages) makes the sheet a whole number of
+   pages tall, and a faint line marks where each printed page ends.
+   One printed page holds --page-body of content: A4 height (1123px) minus
+   the top and bottom margins (72px each), the same margins as @page below. */
+:root { --page-body: 979px; }
+body[data-layout="pages"] #doc {
+  /* Layer 1: the page lines (inside the text area only). Layer 2: the white sheet. */
+  background-image: linear-gradient(to bottom, var(--page-break) 1px, transparent 1px),
+                    linear-gradient(var(--paper), var(--paper));
+  background-size: 100% var(--page-body), auto;
+  background-position: 0 -1px, 0 0;
+  background-origin: content-box, border-box;
+  background-clip: content-box, border-box;
+  background-repeat: repeat-y, no-repeat;
+}
+:root { --page-break: color-mix(in srgb, var(--accent) 35%, transparent); }
+
+/* Infinite: the same sheet with margins on the sides, but one long page
+   without page breaks. It fills at least the window. */
+body[data-layout="infinite"] #doc {
+  min-height: calc(100vh - var(--topbar-h, 84px) - 48px);
+}
+#doc h1 { font-size: 20pt; margin: .4em 0 .4em; font-weight: 600; }
+#doc h2 { font-size: 16pt; margin: .8em 0 .4em; font-weight: 600; }
+#doc h3 { font-size: 14pt; margin: .8em 0 .3em; font-weight: 600; }
+
+/* ---------- Pictures ---------- */
+#doc img {
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+  border-radius: 2px;
+  cursor: default;
+}
+#doc img.selected { outline: 2px solid var(--accent); outline-offset: 2px; }
+#imgHandle {
+  position: fixed;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  background: var(--accent);
+  border: 2px solid var(--paper);
+  border-radius: 3px;
+  cursor: nwse-resize;
+  z-index: 12;
+  touch-action: none;
+}
+#imgHandle[hidden] { display: none; }
+body.resizing, body.resizing * { cursor: nwse-resize !important; user-select: none; }
+
+/* ---------- Font size control ---------- */
+.fontsize { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 4px; }
+.fontsize button { padding: 2px 8px; border-radius: 0; }
+#fontSize {
+  width: 42px;
+  text-align: center;
+  font: inherit;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  padding: 4px 2px;
+}
+#fontSize:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+#fontSize::-webkit-calendar-picker-indicator { display: none !important; }
+
+/* ---------- Equations ---------- */
+#doc .eq {
+  display: inline-block;
+  vertical-align: middle;
+  padding: 1px 3px;
+  margin: 0 1px;
+  border-radius: var(--eq-radius);
+  cursor: pointer;
+  line-height: normal;
+  font-size: calc(var(--eq-scale, 1) * 100%);  /* "Equation size" in the Theme menu */
+  transition: background-color .12s, box-shadow .12s;
+}
+body.eq-tint #doc .eq { background: var(--eq-tint); }
+#doc .eq:hover { background: var(--accent-soft); }
+#doc .eq.active,
+body.eq-tint #doc .eq.active {
+  cursor: text;
+  background: var(--paper);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+#doc .eq .mq-editable-field,
+#doc .eq .mq-editable-field.mq-focused { border: 0; box-shadow: none; }
+
+/* Long equations wrap onto the next line instead of running off the page.
+   app.js adds .eq-wrap only to an equation that is wider than the page
+   (fitEq), so short equations never break early. A wrapped one then breaks
+   only after a top-level operator (=, +, −, ·, ≤ …), like LaTeX does, never
+   inside a fraction or between a letter and its exponent. */
+#doc .eq,
+#doc .eq > .mq-math-mode { max-width: 100%; }
+/* (Minus the side margins, or the invisible caret spots beside the equation
+   would be pushed onto lines of their own.) */
+#doc .eq.eq-wrap { width: calc(100% - 4px); }
+#doc .eq.eq-wrap > .mq-math-mode { width: 100%; }
+#doc .eq.eq-wrap .mq-root-block { overflow: visible; }
+#doc .eq.eq-wrap .mq-root-block > .mq-binary-operator { display: inline; }
+#doc .eq.eq-wrap .mq-root-block > .mq-binary-operator::after {
+  content: " ";
+  white-space: normal;  /* a break point, even though the rest stays nowrap */
+  font-size: 0;         /* …that takes no room */
+}
+#doc .eq.eq-error { color: #d93025; font-family: Consolas, monospace; }
+
+/* MathQuill draws its lines and cursor in black: use the text colour instead (needed for dark mode). */
+:root .mq-math-mode * { border-color: currentColor; }
+:root .mq-math-mode .mq-overline,
+:root .mq-math-mode .mq-overarrow,
+:root .mq-math-mode .mq-fraction .mq-denominator,
+:root .mq-math-mode .mq-sqrt-stem { border-color: currentColor; }
+:root .mq-editable-field .mq-cursor { border-left-color: var(--accent); border-left-width: 2px; margin-left: -2px; }
+:root .mq-math-mode .mq-empty { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+:root .mq-math-mode .mq-matrixed { background: transparent; }
+
+body.show-latex #doc .eq::after {
+  content: attr(data-latex);
+  display: block;
+  font: 12px Consolas, "Courier New", monospace;
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+body.show-latex #doc .eq.active::after { color: var(--accent-text); padding-top: 2px; }
+
+/* ---------- Command autocomplete (type \ in an equation) ---------- */
+#acPopup {
+  position: fixed;
+  z-index: 30;
+  min-width: 240px;
+  max-width: 340px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .18);
+  padding: 4px;
+  overflow-y: auto;
+  animation: pop .1s var(--ease);
+}
+#acPopup[hidden] { display: none; }
+#acPopup .ac-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  min-height: 32px;
+}
+#acPopup .ac-item.on { background: var(--accent-soft); }
+#acPopup .preview { min-width: 38px; text-align: center; font-size: 13px; flex: none; max-height: 30px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+#acPopup .preview .mq-math-mode { font-size: 13px; }
+#acPopup code { font: 12px Consolas, monospace; }
+#acPopup .name { font-size: 11px; color: var(--muted); margin-left: auto; padding-left: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#acPopup .ac-hint { font-size: 11px; color: var(--muted); padding: 4px 8px 2px; border-top: 1px solid var(--line); margin-top: 4px; }
+
+/* ---------- Equation panel ---------- */
+#mathPanel {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: min(980px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: var(--panel-radius) var(--panel-radius) 0 0;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, .12);
+  padding: 6px 10px 8px;
+  z-index: 15;
+  animation: slide-up .16s var(--ease);
+}
+@keyframes slide-up { from { opacity: 0; transform: translate(-50%, 14px); } }
+.panel-top { display: flex; align-items: center; gap: 10px; }
+/* One row of symbols that scrolls sideways (mouse wheel works too), so the
+   panel stays short in a narrow / split-screen window. */
+#symbols {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-bottom: 2px;
+}
+#symbols button { flex: none; }
+.panel-controls { display: flex; align-items: center; gap: 6px; flex: none; }
+@media (max-width: 1100px) {
+  .panel-controls .seg-label { display: none; }
+}
+.seg { display: inline-flex; align-items: center; gap: 1px; font-size: 12px; }
+.seg-label { color: var(--muted); margin-right: 4px; }
+.seg button { padding: 2px 7px; font-size: 12px; border-color: var(--line); }
+.seg button.on { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent); }
+#latexSlotBottom { margin-top: 6px; }
+body[data-latex-pos="hidden"] #latexSlotBottom { display: none; }
+.latex-row .side-only { display: none; }
+
+/* LaTeX box in the side panel: only while an equation is open */
+#latexSlotSide { display: none; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+body.math-open[data-latex-pos="side"] #latexSlotSide { display: block; }
+#latexSlotSide .latex-row { flex-direction: column; align-items: stretch; gap: 6px; }
+#latexSlotSide #latexInput { min-height: 80px; background: var(--surface); }
+#latexSlotSide .latex-buttons { flex-direction: row; justify-content: flex-end; }
+#latexSlotSide .side-only { display: inline-block; }
+#symbols button {
+  min-width: 34px;
+  height: 32px;
+  padding: 0 6px;
+  font-family: "Cambria Math", "Times New Roman", serif;
+  font-size: 16px;
+  border-color: var(--line);
+}
+.latex-row { display: flex; align-items: center; gap: 8px; }
+.latex-buttons { display: flex; flex-direction: column; gap: 2px; }
+
+/* ---------- Side panel (commands / source) ---------- */
+#sidebar {
+  position: fixed;
+  top: var(--topbar-h, 84px);
+  right: 0;
+  bottom: 0;
+  width: 360px;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  box-shadow: -2px 0 10px rgba(0, 0, 0, .06);
+  display: flex;
+  flex-direction: column;
+  z-index: 16;
+  animation: slide-left .16s var(--ease);
+}
+@keyframes slide-left { from { opacity: 0; transform: translateX(16px); } }
+#sidebar[hidden] { display: none; }
+body.sidebar-open #scroller { padding-right: 376px; }
+body.sidebar-open #mathPanel { left: calc((100% - 360px) / 2); width: min(980px, calc(100% - 380px)); }
+
+.tabs { display: flex; border-bottom: 1px solid var(--line); padding: 4px 4px 0; gap: 2px; }
+.tabs button { border-radius: 6px 6px 0 0; padding: 7px 12px; color: var(--muted); }
+.tabs button.on { color: var(--accent-text); box-shadow: inset 0 -2px 0 var(--accent); background: none; }
+.tabs .close { margin-left: auto; }
+.tab { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 10px 12px; }
+.tab[hidden] { display: none; }
+.hint { color: var(--muted); font-size: 12px; margin: 6px 0; }
+
+#cmdSearch {
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+#cmdSearch:focus { outline: none; border-color: var(--accent); }
+#cmdList { overflow-y: auto; overflow-x: hidden; flex: 1; margin: 0 -12px; padding: 0 12px 12px; }
+#cmdList h3 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--muted);
+  margin: 14px 0 6px;
+}
+.cmd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.cmd {
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 7px;
+  min-height: 44px;
+}
+.cmd[hidden], #cmdList section[hidden] { display: none; }
+.cmd:hover, .cmd.first { border-color: var(--accent); background: var(--accent-soft); }
+.cmd .preview { min-width: 46px; text-align: center; font-size: 15px; flex: none; }
+.cmd .info { display: flex; flex-direction: column; min-width: 0; }
+.cmd code { font: 12px Consolas, monospace; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmd .name { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.source-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+#sourceView {
+  flex: 1;
+  resize: none;
+  font: 12px/1.5 Consolas, "Courier New", monospace;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px;
+  background: var(--surface-2);
+  white-space: pre-wrap;
+}
+.latex-row label { font-weight: 600; color: var(--muted); }
+#latexInput {
+  flex: 1;
+  resize: vertical;
+  font: 14px Consolas, "Courier New", monospace;
+  border: 1px solid var(--line);
+  border-radius: var(--panel-button-radius);
+  padding: 4px 6px;
+}
+#mathPanel button { border-radius: var(--panel-button-radius); }
+#latexInput:focus { outline: none; border-color: var(--accent); }
+
+/* ---------- Help dialog ---------- */
+dialog {
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .25);
+  padding: 20px 24px;
+  max-width: 580px;
+}
+dialog::backdrop { background: rgba(0, 0, 0, .3); }
+dialog[open] { animation: pop .14s var(--ease); }
+dialog h2 { margin-top: 0; }
+dialog table { border-collapse: collapse; width: 100%; margin-bottom: 14px; }
+dialog th { text-align: left; padding: 10px 0 4px; color: var(--muted); }
+dialog td { padding: 3px 8px 3px 0; vertical-align: top; }
+kbd {
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 5px;
+  font: 12px Consolas, monospace;
+  background: var(--surface-2);
+}
+
+#selftest { white-space: pre-wrap; font: 12px Consolas, monospace; padding: 12px; }
+
+/* ---------- Print / PDF: always light ---------- */
+/* Same page size and margins as the sheet on screen, so the page lines match. */
+@page { size: A4; margin: 72px 80px; }
+@media print {
+  :root, :root[data-theme="dark"] { --paper: #fff; --text: #000; --bg: #fff; color-scheme: light; }
+  #doc { background-image: none !important; min-height: 0 !important; }
+  #doc hr { border-top-color: #000; }
+  #topbar, #mathPanel, #sidebar, dialog, #acPopup, #imgHandle { display: none !important; }
+  body.sidebar-open #scroller { padding-right: 0; }
+  body { background: #fff; }
+  #scroller { padding: 0; }
+  #doc { box-shadow: none; padding: 0; min-height: 0; max-width: none; zoom: 1; }
+  #doc .eq, #doc .eq:hover { background: none !important; }
+  #doc img.selected { outline: none; }
+  body.show-latex #doc .eq::after { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

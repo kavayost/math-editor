@@ -1,0 +1,7 @@
+# Windows / editor clutter
+Thumbs.db
+desktop.ini
+.vscode/
+
+# Claude Code local settings
+.claude/
