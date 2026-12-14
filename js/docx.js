@@ -35,7 +35,8 @@
     forall: '∀', exists: '∃', nexists: '∄', neg: '¬', lnot: '¬', land: '∧', wedge: '∧', lor: '∨', vee: '∨',
     cup: '∪', cap: '∩', setminus: '∖', aleph: 'ℵ', Re: 'ℜ', Im: 'ℑ', wp: '℘',
     lbrace: '{', rbrace: '}', langle: '⟨', rangle: '⟩', lfloor: '⌊', rfloor: '⌋', lceil: '⌈', rceil: '⌉',
-    vert: '|', Vert: '‖', backslash: '∖', mid: '∣', colon: ':',
+    vert: '|', Vert: '‖', lvert: '|', rvert: '|', lVert: '‖', rVert: '‖', backslash: '∖', mid: '∣', colon: ':',
+    iint: '∬', iiint: '∭', odot: '⊙', otimes: '⊗', oplus: '⊕', dagger: '†', therefore: '∴', because: '∵',
     '%': '%', '{': '{', '}': '}', $: '$', '&': '&', '#': '#', _: '_', '|': '‖',
   };
   const REL = {
@@ -44,7 +45,7 @@
     subset: '⊂', subseteq: '⊆', supset: '⊃', supseteq: '⊇', nsubseteq: '⊈',
     to: '→', rightarrow: '→', leftarrow: '←', gets: '←', leftrightarrow: '↔', Rightarrow: '⇒',
     Leftarrow: '⇐', Leftrightarrow: '⇔', implies: '⟹', iff: '⟺', mapsto: '↦', uparrow: '↑', downarrow: '↓',
-    longrightarrow: '⟶', longleftarrow: '⟵',
+    longrightarrow: '⟶', longleftarrow: '⟵', Longrightarrow: '⟹', Longleftarrow: '⟸', Longleftrightarrow: '⟺',
   };
   const REL_CHARS = new Set(['=', '<', '>']);
   const NARY = { sum: '∑', prod: '∏', coprod: '∐', int: '∫', iint: '∬', iiint: '∭', oint: '∮', bigcup: '⋃', bigcap: '⋂' };
@@ -52,9 +53,16 @@
     'coth', 'ln', 'log', 'lg', 'exp', 'min', 'max', 'gcd', 'lcm', 'det', 'dim', 'ker', 'deg', 'arg', 'lim', 'sup', 'inf',
     'liminf', 'limsup', 'Pr', 'sgn', 'mod']);
   const LIMIT_FUNCS = new Set(['lim', 'max', 'min', 'sup', 'inf', 'liminf', 'limsup']); // subscript goes underneath
-  const ACCENT = { vec: '⃗', hat: '̂', widehat: '̂', bar: '̅', dot: '̇', ddot: '̈', tilde: '̃', widetilde: '̃' };
+  const ACCENT = { vec: '⃗', hat: '̂', widehat: '̂', bar: '̅', dot: '̇', ddot: '̈', dddot: '⃛',
+    tilde: '̃', widetilde: '̃', check: '̌', breve: '̆', acute: '́', grave: '̀', mathring: '̊' };
+  // \begin{…}: brackets around the rows (null = no box, just the content).
+  const ENVS = {
+    matrix: ['', ''], smallmatrix: ['', ''], pmatrix: ['(', ')'], bmatrix: ['[', ']'], Bmatrix: ['{', '}'], vmatrix: ['|', '|'],
+    Vmatrix: ['‖', '‖'], array: ['', ''], cases: ['{', ''], dcases: ['{', ''], rcases: ['', '}'],
+  };
+  const LINES_ENVS = /^(aligned|align\*?|alignat\*?|gathered|gather\*?|split|multline\*?)$/; // rows of equations
   const BB = { N: 'ℕ', Z: 'ℤ', Q: 'ℚ', R: 'ℝ', C: 'ℂ', P: 'ℙ', H: 'ℍ' };
-  const SPACES = { ',': ' ', ':': ' ', ';': ' ', ' ': ' ', '!': '', quad: ' ', qquad: '  ' };
+  const SPACES = { ',': ' ', ':': ' ', '>': ' ', ';': ' ', ' ': ' ', '!': '', quad: ' ', qquad: '  ', enspace: ' ', thinspace: ' ' };
   const DELIM = { '(': '(', ')': ')', '[': '[', ']': ']', '|': '|', '.': '', '\\{': '{', '\\}': '}', '\\|': '‖',
     '\\langle': '⟨', '\\rangle': '⟩', '\\lfloor': '⌊', '\\rfloor': '⌋', '\\lceil': '⌈', '\\rceil': '⌉', '\\vert': '|', '\\Vert': '‖',
     '\\lbrace': '{', '\\rbrace': '}', '<': '⟨', '>': '⟩' };
@@ -222,13 +230,76 @@
         case 'mathit': return run(this.rawGroup(), 'i');
         case 'mathbb': case 'Bbb': { const s = this.rawGroup(); return run(s.split('').map(c => BB[c] || c).join('')); }
         case 'N': case 'Z': case 'Q': case 'R': case 'C': case 'P': case 'H': return run(BB[name]);
-        case 'displaystyle': case 'textstyle': case 'limits': case 'nolimits': return xml('');
+        case 'displaystyle': case 'textstyle': case 'scriptstyle': case 'limits': case 'nolimits': case 'nonumber': case 'notag':
+          return xml('');
+        case 'label': this.rawGroup(); return xml('');
+        case 'mathcal': case 'mathscr': case 'mathfrak':
+          return run(window.LatexFix ? LatexFix.styleLetters(name, this.rawGroup()) : this.rawGroup());
+        case 'boxed': case 'fbox':
+          return xml('<m:borderBox><m:e>' + this.arg() + '</m:e></m:borderBox>');
+        case 'overset': case 'stackrel': case 'underset': {
+          const a = this.arg(), b = this.arg();
+          const tag = name === 'underset' ? 'limLow' : 'limUpp';
+          return xml('<m:' + tag + '><m:e>' + b + '</m:e><m:lim>' + a + '</m:lim></m:' + tag + '>');
+        }
+        case 'overbrace': case 'underbrace': {
+          const top = name === 'overbrace';
+          return xml('<m:groupChr><m:groupChrPr><m:chr m:val="' + (top ? '⏞' : '⏟') + '"/><m:pos m:val="' + (top ? 'top' : 'bot') +
+            '"/><m:vertJc m:val="' + (top ? 'bot' : 'top') + '"/></m:groupChrPr><m:e>' + this.arg() + '</m:e></m:groupChr>');
+        }
+        case 'color': this.rawGroup(); return xml('');
+        case 'textcolor': this.rawGroup(); return xml(this.arg());
+        case 'bmod': case 'mod': return run(' mod ', 'p');
+        case 'pmod': return xml(runXml(' (mod ', 'p') + this.arg() + runXml(')', 'p'));
+        case 'begin': return xml(this.environment(this.rawGroup().trim()));
+        case 'end': this.rawGroup(); return xml('');
+        case '\\': return run(' ');
       }
       if (name in ACCENT) {
         return xml('<m:acc><m:accPr><m:chr m:val="' + ACCENT[name] + '"/></m:accPr><m:e>' + this.arg() + '</m:e></m:acc>');
       }
       if (name.length === 1) return run(name);       // \X → X
       return run(name, 'p');                          // unknown command: keep its name, upright
+    }
+
+    // \begin{env} … \end{env}: matrices, cases and rows of equations.
+    environment(env) {
+      // The tokens up to the matching \end{env}, split into rows (\\) and cells (&).
+      const rows = [[[]]];
+      let depth = 0;
+      while (this.i < this.t.length) {
+        const tok = this.t[this.i++];
+        if (tok === '\\begin') depth++;
+        if (tok === '\\end') {
+          if (depth === 0) { this.rawGroup(); break; }
+          depth--;
+        }
+        const row = rows[rows.length - 1];
+        if (depth === 0 && tok === '\\\\') rows.push([[]]);
+        else if (depth === 0 && tok === '&') row.push([]);
+        else row[row.length - 1].push(tok);
+      }
+      if (env === 'array' || /^alignat/.test(env)) {  // column spec {cc} / {2}
+        const first = rows[0][0];
+        let k = 0;
+        while (first[k] === ' ') k++;
+        if (first[k] === '{') { const close = first.indexOf('}', k); first.splice(0, close + 1); }
+      }
+      const cell = toks => { const p = new Parser(''); p.t = toks.filter(t => t !== '\\hline'); let b = ''; while (p.more()) b += p.row(undefined); return b; };
+      const filled = rows.filter((r, k) => k < rows.length - 1 || r.some(c => c.some(t => t !== ' ')));
+      if (/^equation\*?$/.test(env)) return filled.map(r => r.map(cell).join('')).join('');
+      if (LINES_ENVS.test(env) || /cases/.test(env)) {
+        // cases: a gap between value and condition; aligned rows: the & just marks the alignment point.
+        const gap = /cases/.test(env) ? runXml(' ') : '';
+        const arr = '<m:eqArr>' + filled.map(r => '<m:e>' + r.map(cell).join(gap) + '</m:e>').join('') + '</m:eqArr>';
+        const d = ENVS[env];
+        return d ? delim(d[0], d[1], arr) : arr;
+      }
+      const d = ENVS[env] || ['', ''];
+      const cols = Math.max(1, ...filled.map(r => r.length));
+      const m = '<m:m><m:mPr><m:mcs><m:mc><m:mcPr><m:count m:val="' + cols + '"/><m:mcJc m:val="center"/></m:mcPr></m:mc></m:mcs></m:mPr>' +
+        filled.map(r => '<m:mr>' + Array.from({ length: cols }, (_, c) => '<m:e>' + cell(r[c] || []) + '</m:e>').join('') + '</m:mr>').join('') + '</m:m>';
+      return d[0] || d[1] ? delim(d[0], d[1], m) : m;
     }
 
     delimTok() {

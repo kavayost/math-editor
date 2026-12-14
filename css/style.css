@@ -535,6 +535,33 @@ body.eq-tint #doc .eq.active {
 :root .mq-math-mode .mq-empty { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 :root .mq-math-mode .mq-matrixed { background: transparent; }
 
+/* Pieces drawn by latexfix.js for LaTeX that MathQuill can't read itself:
+   \mathcal{L}, \dot{q}, matrices, cases … (and unknown commands as code). */
+.mq-math-mode .eqx { font-style: normal; }
+.mq-math-mode .eqx-raw {
+  font: .8em Consolas, "Courier New", monospace;
+  color: var(--muted);
+  border: 1px dashed currentColor;
+  border-radius: 3px;
+  padding: 0 .25em;
+  margin: 0 .1em;
+  white-space: pre;
+}
+.mq-math-mode .eqx-neg { margin-left: -.17em; }
+.mq-math-mode .eqx-op { margin: 0 .25em; }
+.mq-math-mode .eqx-acc { display: inline-block; position: relative; padding-top: .1em; }
+.mq-math-mode .eqx-acc-mark { position: absolute; left: 0; right: 0; top: -.08em; text-align: center; line-height: 1; }
+.mq-math-mode .eqx-mat { display: inline-flex; align-items: stretch; vertical-align: middle; margin: .1em .15em; }
+.mq-math-mode .eqx-grid { display: inline-grid; row-gap: .25em; padding: .15em .25em; align-items: baseline; }
+.mq-math-mode .eqx-delim { display: flex; width: .42em; flex: none; }
+.mq-math-mode .eqx-delim svg { width: 100%; height: 100%; overflow: visible; }
+.mq-math-mode .eqx-delim path { fill: none; stroke: currentColor; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.mq-math-mode .eqx-boxed { display: inline-block; border: 1px solid currentColor; padding: .1em .3em; }
+.mq-math-mode .eqx-stack { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1.1; }
+.mq-math-mode .eqx-small { font-size: .7em; }
+.mq-math-mode .eqx-overbrace { display: inline-block; border-top: 1px solid currentColor; border-radius: .5em .5em 0 0; padding-top: .2em; }
+.mq-math-mode .eqx-underbrace { display: inline-block; border-bottom: 1px solid currentColor; border-radius: 0 0 .5em .5em; padding-bottom: .2em; }
+
 body.show-latex #doc .eq::after {
   content: attr(data-latex);
   display: block;

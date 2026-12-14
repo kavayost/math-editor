@@ -19,6 +19,7 @@ To use it on another computer, copy the whole folder (for example to OneDrive or
 | `js/commands.js` | The list in the "Commands" panel. Add your own entries here |
 | `js/formats.js` | Conversion to and from Markdown, LaTeX, HTML and text |
 | `js/docx.js` | Word export, including LaTeX → Word equations |
+| `js/latexfix.js` | Lets equations show (and paste) LaTeX the equation engine doesn't know |
 | `js/selftest.js` | Automatic checks: open `index.html?selftest` |
 | `vendor/` | MathQuill (the equation engine Abitti also uses) and jQuery |
 
@@ -37,6 +38,18 @@ To use it on another computer, copy the whole folder (for example to OneDrive or
 In Firefox and Safari everything else works, but saving is different: every Ctrl+S downloads a new copy
 into your Downloads folder, and changes are not saved to the file automatically.
 (The backup in the browser still works there.)
+
+## Pasting LaTeX
+
+- Paste a formula (`\frac{a}{b}`, `$x^2$`, `\[ … \]`) into the text: it becomes an equation.
+- Paste text with `$…$` equations in it: the text comes in with its equations.
+- Paste LaTeX into an open equation: it is added at the cursor.
+- Equations copied from web pages that use KaTeX or MathJax (ChatGPT, Wikipedia, many school sites) come in as equations.
+
+The equation engine (MathQuill) only knows part of LaTeX, so `js/latexfix.js` fills the gaps:
+`\mathcal`, `\dot`, `\hat`, `\,`, `\left. … \right|`, matrices, `cases`, `aligned`, `\boxed` and more are drawn
+as finished pieces of the equation. You can't edit inside them, but the LaTeX is kept exactly as pasted (also in
+the Word export). A command nobody knows is shown as its code in a dashed box.
 
 ## Pictures
 

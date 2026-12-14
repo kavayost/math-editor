@@ -395,6 +395,63 @@
       /&amp; &lt;/.test(docXml) && /w:numId/.test(docXml) && /w:pBdr/.test(docXml) && /r:embed="rImg1"/.test(docXml));
     check('Word: zip checksum', Docx.crc32(new TextEncoder().encode('123456789')) === 0xCBF43926);
 
+    // Pasting LaTeX that MathQuill can't read on its own.
+    const EX = '\\int_{-\\infty}^{\\infty} e^{-\\alpha x^2} \\, dx = \\sqrt{\\frac{\\pi}{\\alpha}} \\quad \\Longrightarrow \\quad \\frac{\\partial \\mathcal{L}}{\\partial q_i} - \\frac{d}{dt} \\left( \\frac{\\partial \\mathcal{L}}{\\partial \\dot{q}_i} \\right) = \\sum_{j=1}^{n} \\lambda_j \\frac{\\partial f_j}{\\partial q_i}';
+    const squash = s => s.replace(/\s+/g, '');
+    const roundTrip = l => { const mf = field(); mf.latex(LatexFix.prepare(l)); return mf.latex(); };
+    check('LaTeX fix: the pasted example is readable', LatexFix.accepts(LatexFix.prepare(EX)));
+    const rt = roundTrip(EX);
+    check('LaTeX fix: example keeps \\mathcal, \\dot and \\,', /\\mathcal\{L\}/.test(rt) && /\\dot\{q\}_i/.test(rt) && /\\,/.test(rt), rt);
+    for (const l of ['\\mathbb{R}', '\\tfrac{1}{2}', '\\hat{x}+\\tilde{y}', '\\left.\\frac{df}{dx}\\right|_{x=0}', '\\langle u,v\\rangle', '\\{1,2\\}', '\\|v\\|',
+      '\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}', 'f(x)=\\begin{cases}x&x\\ge0\\\\-x&x<0\\end{cases}', '\\begin{aligned}a&=b\\\\&=c\\end{aligned}',
+      '\\boxed{E=mc^2}', '\\overset{!}{=}', '\\underbrace{a+b}_{n}', 'a\\equiv b\\pmod{n}', '\\sum\\limits_{i=1}^n i', '\\displaystyle\\int f', '\\iint_D f\\,dA',
+      '\\foo{x}+1', '\\color{red}{x}', '\\mathfrak{g}', '\\text{if } x>0', '\\left\\langle x\\right\\rangle', '\\binom{n}{k}\\;\\!']) {
+      const p = LatexFix.prepare(l);
+      check('LaTeX fix: ' + l, LatexFix.accepts(p) && LatexFix.showsCode(p) === /\\foo/.test(l), roundTrip(l));
+    }
+    check('LaTeX fix: unknown command shown as code and kept', /\\foo\{x\}/.test(roundTrip('\\foo{x}+1')));
+    check('LaTeX fix: original LaTeX comes back unchanged', ['\\mathcal{L}', '\\dot{q}_i', '\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}', '\\left.x\\right|'].every(l => squash(roundTrip(l)) === squash(l)));
+    check('LaTeX fix: looks like LaTeX', LatexFix.looksLikeLatex(EX) && LatexFix.looksLikeLatex('$x^2$') && !LatexFix.looksLikeLatex('Hello world') &&
+      !LatexFix.looksLikeLatex('C:\\Users\\me\\file.txt'));
+
+    const paste = (target, text, html) => {
+      const dt = new DataTransfer();
+      dt.setData('text/plain', text);
+      if (html) dt.setData('text/html', html);
+      target.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    };
+    App.setDocument('<p>start</p>', 'Paste');
+    selectText(docEl.querySelector('p').firstChild, 5, 5);
+    paste(docEl, EX);
+    let pasted = docEl.querySelector('.eq');
+    check('paste LaTeX into text makes an equation', !!pasted && squash(pasted.getAttribute('data-latex')) === squash(EX) &&
+      !!pasted.querySelector('.mq-root-block') && pasted.querySelector('.mq-root-block').children.length > 5, docEl.innerHTML.slice(0, 300));
+    App.setDocument('<p>start</p>', 'Paste');
+    selectText(docEl.querySelector('p').firstChild, 5, 5);
+    paste(docEl, 'Area is $\\pi r^2$ and \\(2\\pi r\\) around.');
+    check('paste text with $…$ keeps its equations', docEl.querySelectorAll('.eq').length === 2 && /Area is/.test(docEl.textContent), docEl.innerHTML.slice(0, 200));
+    App.setDocument('<p>start</p>', 'Paste');
+    selectText(docEl.querySelector('p').firstChild, 5, 5);
+    paste(docEl, 'x2', '<p>See <span class="katex"><span class="katex-mathml"><math><semantics><mrow><msup><mi>x</mi><mn>2</mn></msup></mrow>' +
+      '<annotation encoding="application/x-tex">x^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true">x2</span></span> here</p>');
+    pasted = docEl.querySelector('.eq');
+    check('paste from a KaTeX web page uses its LaTeX', !!pasted && pasted.getAttribute('data-latex') === 'x^2' &&
+      docEl.querySelectorAll('.eq').length === 1 && !/katex|x2/.test(docEl.innerHTML.replace(/<span class="eq"[\s\S]*?data-latex="x\^2"/, '')) &&
+      /See/.test(docEl.textContent) && /here/.test(docEl.textContent), docEl.innerHTML.slice(0, 300));
+    App.setDocument('<p><span class="eq" data-latex="a+"></span></p>', 'Paste');
+    App.openEquation(docEl.querySelector('.eq'));
+    paste(App.state.active.el.querySelector('textarea') || App.state.active.el, '\\mathcal{L}+\\dot{q}');
+    check('paste LaTeX inside an open equation', /^a\+\\mathcal\{L\}\+\\dot\{q\}/.test(App.state.active.mf.latex()), App.state.active.mf.latex());
+    App.closeEquation(null);
+
+    // Word export of the same LaTeX.
+    const omEx = Docx.latexToOmml(EX);
+    check('Word: pasted example converts', wellFormed(omEx) && !/\\/.test(ommlText(omEx)) && /ℒ/.test(ommlText(omEx)), ommlText(omEx));
+    const omMat = Docx.latexToOmml('\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}');
+    check('Word: matrix', wellFormed(omMat) && /<m:m>/.test(omMat) && (omMat.match(/<m:mr>/g) || []).length === 2 && /begChr m:val="\("/.test(omMat), ommlText(omMat));
+    const omCases = Docx.latexToOmml('f(x)=\\begin{cases}x&x\\ge0\\\\-x&x<0\\end{cases}');
+    check('Word: cases', wellFormed(omCases) && /<m:eqArr>/.test(omCases) && /begChr m:val="\{"/.test(omCases), ommlText(omCases));
+
     // Dark mode.
     App.setDocument('<p><span class="eq" data-latex="\\frac{1}{2}"></span></p>', 'Dark');
     App.setTheme('dark');

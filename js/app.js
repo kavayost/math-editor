@@ -109,7 +109,7 @@
     el.textContent = '';
     const inner = document.createElement('span');
     inner.className = 'eq-static';
-    inner.textContent = latex;
+    inner.textContent = LatexFix.prepare(latex); // LaTeX that MathQuill can't read is drawn by latexfix.js
     el.appendChild(inner);
     try { MQ.StaticMath(inner); } catch (e) { inner.textContent = latex; el.classList.add('eq-error'); }
     fitEq(el);
@@ -160,7 +160,7 @@
     el.appendChild(inner);
     const mf = MQ.MathField(inner, MQ_CONFIG);
     state.active = { el, mf };
-    mf.latex(latex);
+    mf.latex(LatexFix.prepare(latex));
     fitEq(el);
     if (atStart) mf.moveToLeftEnd(); else mf.moveToRightEnd();
     latexInput.value = latex;
@@ -1825,7 +1825,7 @@
 
   latexInput.addEventListener('input', () => {
     if (!state.active) return;
-    state.active.mf.latex(latexInput.value);
+    state.active.mf.latex(LatexFix.prepare(latexInput.value));
     state.active.el.setAttribute('data-latex', latexInput.value);
     fitEq(state.active.el);
     markDirty();
@@ -1867,6 +1867,40 @@
   docEl.addEventListener('copy', e => handleCopy(e, false));
   docEl.addEventListener('cut', e => handleCopy(e, true));
 
+  // Pasting LaTeX into an open equation: MathQuill alone drops the whole paste
+  // when it meets one command it doesn't know, so it goes through LatexFix.
+  docEl.addEventListener('paste', e => {
+    const a = state.active;
+    if (!a || !a.el.contains(e.target)) return;
+    const text = e.clipboardData.getData('text/plain');
+    if (!text.trim()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    a.mf.write(LatexFix.prepare(LatexFix.unwrap(text)));
+    syncActive();
+  }, true);
+
+  // Equations copied from web pages (KaTeX, MathJax, Wikipedia…) keep their
+  // LaTeX in the page: use it, instead of the jumble of drawn characters.
+  function renderedMathToEqs(body) {
+    let found = false;
+    const replace = (node, latex) => {
+      latex = (latex || '').trim().replace(/^\{\\displaystyle\s*([\s\S]*)\}$/, '$1');
+      if (!latex) return;
+      node.replaceWith(F.makeEq(latex));
+      found = true;
+    };
+    body.querySelectorAll('annotation[encoding="application/x-tex"]').forEach(an => {
+      if (!an.isConnected) return;
+      const box = an.closest('.katex-display') || an.closest('.katex') || an.closest('mjx-container') || an.closest('math');
+      if (box) replace(box, an.textContent);
+    });
+    body.querySelectorAll('script[type^="math/tex"]').forEach(sc => replace(sc, sc.textContent));
+    // Leftover drawn copies next to the replaced equations (MathJax 2 previews).
+    if (found) body.querySelectorAll('.MathJax_Preview, .MathJax, .mwe-math-fallback-image-inline, .mwe-math-fallback-image-display').forEach(n => n.remove());
+    return found;
+  }
+
   docEl.addEventListener('paste', e => {
     if (state.active && state.active.el.contains(e.target)) return;
     // A screenshot or copied picture.
@@ -1875,9 +1909,30 @@
     const html = e.clipboardData.getData('text/html');
     const text = e.clipboardData.getData('text/plain');
     e.preventDefault();
-    if (html && (html.includes('data-latex') || /<img[^>]+src="data:image\//i.test(html))) {
-      const d = new DOMParser().parseFromString(html, 'text/html');
+    const d = html ? new DOMParser().parseFromString(html, 'text/html') : null;
+    const math = d && /application\/x-tex|math\/tex/.test(html) && renderedMathToEqs(d.body);
+    const t = text.trim();
+    const dollars = /\$[^$\n]+\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]/;
+    if (math || (html && (html.includes('data-latex') || /<img[^>]+src="data:image\//i.test(html)))) {
       document.execCommand('insertHTML', false, F.toInnerHtml(d.body));
+      renderAll();
+    } else if (t && LatexFix.looksLikeLatex(t) && (!dollars.test(t) || LatexFix.unwrap(t) !== t && !dollars.test(LatexFix.unwrap(t)))) {
+      // A formula on its own (like "\int_0^1 x^2 dx" or "$x^2$"): one equation.
+      // Put in directly (insertHTML turns a lone equation span into a plain span).
+      noteBeforeEdit();
+      const r = docRange();
+      r.deleteContents();
+      const eq = F.makeEq(LatexFix.unwrap(t));
+      r.insertNode(eq);
+      renderStatic(eq);
+      ensureCaretSpots();
+      caretBeside(eq, 'after');
+    } else if (t && dollars.test(t)) {
+      // Text with $…$ (or \(…\), \[…\]) equations in it.
+      const md = t.replace(/\\\(([\s\S]+?)\\\)/g, (_, x) => '$' + x + '$').replace(/\\\[([\s\S]+?)\\\]/g, (_, x) => '$$' + x + '$$');
+      const blocks = F.plainToHtml(md);
+      const single = /^<p>((?:(?!<p>)[\s\S])*)<\/p>$/.exec(blocks);
+      document.execCommand('insertHTML', false, single ? single[1] : blocks);
       renderAll();
     } else if (text) {
       document.execCommand('insertText', false, text);
