@@ -4,7 +4,9 @@ A document editor with Abitti-style equation typing. Every equation is stored as
 
 ## Running it
 
-Double-click `index.html` (or drag it into Edge or Chrome). No install and no internet are needed.
+**Online:** https://kavayost.github.io/math-editor/ (works in any browser, nothing to install).
+
+Offline: double-click `index.html` (or drag it into Edge or Chrome). No install and no internet are needed.
 To use it on another computer, copy the whole folder (for example to OneDrive or a USB stick).
 
 ## Files
