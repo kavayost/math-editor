@@ -283,7 +283,7 @@
     const a = state.active;
     if (!a || e.key !== 'g' || e.ctrlKey || e.metaKey || e.altKey || !a.el.contains(e.target)) return;
     const box = a.el.querySelector('.mq-latex-command-input');
-    if (!box || box.textContent.replace(/\s/g, '') !== '\\de') return;
+    if (!box || box.textContent.replace(/[\s​]/g, '') !== '\\de') return;
     e.preventDefault();
     e.stopPropagation();
     for (let i = 0; i < 3; i++) a.mf.keystroke('Backspace');
