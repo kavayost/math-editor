@@ -95,6 +95,7 @@
 <p><b>Tab</b> jumps to the next box (numerator → denominator) and finally out of the equation. Type <b>\</b> for a list of commands. Arrow keys step into and out of equations.</p>
 <p>Paste a screenshot with <b>Ctrl+V</b>; click a picture to resize it. <b>Ctrl+Z</b> undoes anything, also inside equations.</p>
 <p>Click an equation to edit it. While you edit, its LaTeX code is shown at the bottom of the screen. Turn on <b>Show LaTeX</b> to see the code under every equation.</p>
+<p>Markdown works while you type: <b>#</b> + space heading, <b>-</b> + space list, <b>1.</b> + space numbered list, <b>**bold**</b>, <b>*italic*</b>, <b>$x^2$</b> equation, <b>---</b> + Enter divider line.</p>
 <p>Press <b>?</b> in the toolbar for all shortcuts.</p>`;
 
   // ======================================================================
@@ -1854,7 +1855,89 @@
     } else noteBeforeEdit();
   });
 
-  docEl.addEventListener('input', () => {
+  // ======================================================================
+  // Markdown while typing, like Obsidian. At the start of a line:
+  //   "# " "## " "### " heading, "- " "* " "+ " bullet list, "1. " numbered list.
+  // In a line, when the closing mark is typed:
+  //   **bold**  __bold__  *italic*  _italic_  $equation$  $$equation$$
+  // Ctrl+Z turns it back into the characters.
+  // ======================================================================
+  function markdownWhileTyping(e) {
+    if (e.inputType !== 'insertText' || !e.data || state.active || e.target.closest('.eq')) return false;
+    const sel = window.getSelection();
+    if (!sel.rangeCount || !sel.isCollapsed) return false;
+    const node = sel.anchorNode, off = sel.anchorOffset;
+    if (!node || node.nodeType !== 3 || !docEl.contains(node)) return false;
+    const before = node.data.slice(0, off);
+
+    // Line start + space.
+    if (/^[  ]$/.test(e.data)) {
+      const m = /^(#{1,6}|[-+*]|\d{1,3}[.)])[  ]$/.exec(before);
+      const block = node.parentElement;
+      if (!m || block.parentElement !== docEl || !/^(P|DIV)$/.test(block.tagName) || block.firstChild !== node) return false;
+      const rest = node.data.slice(off);
+      if (rest) node.data = rest; else node.remove();
+      let target;
+      if (m[1][0] === '#') target = document.createElement('h' + Math.min(3, m[1].length));
+      else {
+        const num = /^\d+/.exec(m[1]);
+        target = document.createElement(num ? 'ol' : 'ul');
+        if (num && +num[0] !== 1) target.start = +num[0];
+      }
+      const line = target.tagName === 'UL' || target.tagName === 'OL' ? target.appendChild(document.createElement('li')) : target;
+      while (block.firstChild) line.appendChild(block.firstChild);
+      if (!line.firstChild) line.appendChild(document.createElement('br'));
+      block.replaceWith(target);
+      const r = document.createRange();
+      r.setStart(line, 0);
+      r.collapse(true);
+      setCaret(r);
+      return true;
+    }
+
+    // Inline marks, when the closing one is typed.
+    if (!/^[*_$]$/.test(e.data)) return false;
+    const rules = [
+      [/(^|[^\\$])\$\$(\S(?:[^$]*\S)?)\$\$$/, 'eq'],
+      [/(^|[^\\$])\$([^$\s](?:[^$]*[^$\s])?)\$$/, 'eq'],
+      [/(^|[^*\\])\*\*([^*\s](?:[^*]*[^*\s])?)\*\*$/, 'b'],
+      [/(^|[^\w\\])__([^_\s](?:[^_]*[^_\s])?)__$/, 'b'],
+      [/(^|[^\w*\\])\*([^*\s](?:[^*]*[^*\s])?)\*$/, 'i'],
+      [/(^|[^\w\\])_([^_\s](?:[^_]*[^_\s])?)_$/, 'i'],
+    ];
+    for (const [re, kind] of rules) {
+      const m = re.exec(before);
+      if (!m) continue;
+      const r = document.createRange();
+      r.setStart(node, m.index + m[1].length);
+      r.setEnd(node, off);
+      r.deleteContents();
+      if (kind === 'eq') {
+        const eq = F.makeEq(m[2].trim());
+        r.insertNode(eq);
+        renderStatic(eq);
+        ensureCaretSpots();
+        caretBeside(eq, 'after');
+      } else {
+        const el = document.createElement(kind);
+        el.textContent = m[2];
+        r.insertNode(el);
+        // The caret goes after the mark, so the next letters are not bold/italic too.
+        let next = el.nextSibling;
+        if (next && next.nodeType === 3) next.data = ZWSP + next.data;
+        else { next = document.createTextNode(ZWSP); el.after(next); }
+        const c = document.createRange();
+        c.setStart(next, 1);
+        c.collapse(true);
+        setCaret(c);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  docEl.addEventListener('input', e => {
+    markdownWhileTyping(e);
     if (!docEl.firstChild || docEl.innerHTML === '<br>') docEl.innerHTML = '<p><br></p>';
     if (docEl.querySelector('font[size]')) convertFontTags(); // text typed after choosing a size
     markDirty();
