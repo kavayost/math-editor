@@ -62,5 +62,6 @@ Large pictures are scaled down to 1600 px wide. The `.tex` export shows a placeh
 
 **Theme ▾** (top right) switches between light, dark (styled after the Ulysses writing app: charcoal greys
 and a yellow accent) and "Auto" (follows Windows), sets the accent colour,
-and turns the light tint behind equations on or off. Printing and PDFs are always light.The browser remembers these settings, together with "Show LaTeX" and where the LaTeX box goes.
+turns the light tint behind equations on or off, and picks the equation font
+(Cambria, the default; Calibri; or Classic, MathQuill's own Times New Roman + Symbola, as in Abitti). Printing and PDFs are always light.The browser remembers these settings, together with "Show LaTeX" and where the LaTeX box goes.
 They are kept per browser: if you copy the folder to another computer, or clear browsing data, you have to choose them again.

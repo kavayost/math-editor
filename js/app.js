@@ -1515,7 +1515,7 @@
     clearRecent: () => { recent = []; storeRecent(); },
     toggleViewMenu: () => toggleMenu('viewMenu'),
     toggleTheme: () => toggleMenu('themeMenu'),
-    resetTheme: () => { setTheme('light'); setAccent(DEFAULT_ACCENT); setEqTint(true); setEqScale(100); },
+    resetTheme: () => { setTheme('light'); setAccent(DEFAULT_ACCENT); setEqTint(true); setEqScale(100); setEqFont('cambria'); },
     eqScaleUp: () => setEqScale((prefs.eqScale || 100) + 10),
     eqScaleDown: () => setEqScale((prefs.eqScale || 100) - 10),
     zoomReset: () => setZoom(1),
@@ -1608,6 +1608,17 @@
     document.body.classList.toggle('eq-tint', on);
     $('eqTint').checked = on;
     savePrefs();
+  }
+
+  // ---------- Equation font: 'cambria', 'calibri' or 'classic' (MathQuill's own) ----------
+  function setEqFont(font) {
+    if (!['cambria', 'calibri', 'classic'].includes(font)) font = 'cambria';
+    prefs.eqFont = font;
+    document.documentElement.dataset.eqFont = font;
+    document.querySelectorAll('#themeMenu [data-eq-font]').forEach(b => b.classList.toggle('on', b.dataset.eqFont === font));
+    savePrefs();
+    fitAllEqs(); // a different font changes the equations' widths
+    placeHandle();
   }
 
   // ---------- Page zoom (only the document, not the toolbars) ----------
@@ -1713,6 +1724,7 @@
     else if (b.dataset.accent) setAccent(b.dataset.accent);
     else if (b.dataset.themeMode) setTheme(b.dataset.themeMode);
     else if (b.dataset.layoutMode) setLayout(b.dataset.layoutMode);
+    else if (b.dataset.eqFont) setEqFont(b.dataset.eqFont);
     else if (b.dataset.export) exportAs(b.dataset.export);
     else if (b.dataset.recent) openRecent(Number(b.dataset.recent));
     else if (b.dataset.cmd) { if (state.active) closeEquation(null); noteBeforeEdit(); document.execCommand(b.dataset.cmd); markDirty(); }
@@ -1977,6 +1989,7 @@
   setZoom(prefs.zoom || 1);
   setLayout(prefs.layout || 'pages');
   setEqScale(prefs.eqScale || 100);
+  setEqFont(prefs.eqFont);
   setShowLatex(!!prefs.showLatex);
   setLatexPosition(prefs.latexPos);
   restore();

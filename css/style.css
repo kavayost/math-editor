@@ -356,6 +356,10 @@ button.icon svg { fill: currentColor; }
 .theme-menu .menu-label { margin: 0 2px 6px; }
 .theme-menu .seg { display: flex; margin-bottom: 14px; }
 .theme-menu .seg button { flex: 1; justify-content: center; text-align: center; }
+/* Each font button is written in its own font, as a preview. */
+.eq-font-seg [data-eq-font="cambria"] { font-family: Cambria, "Cambria Math", serif; }
+.eq-font-seg [data-eq-font="calibri"] { font-family: Calibri, sans-serif; }
+.eq-font-seg [data-eq-font="classic"] { font-family: "Times New Roman", serif; }
 .swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 10px; }
 .menu .swatches button {
   width: auto;
@@ -534,6 +538,21 @@ body.eq-tint #doc .eq.active {
 :root .mq-editable-field .mq-cursor { border-left-color: var(--accent); border-left-width: 2px; margin-left: -2px; }
 :root .mq-math-mode .mq-empty { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 :root .mq-math-mode .mq-matrixed { background: transparent; }
+
+/* Equation font, chosen in the Theme menu (app.js sets data-eq-font on <html>).
+   MathQuill's own stylesheet uses Symbola for digits/operators and Times New Roman
+   for letters; "classic" keeps that. The others use one font for everything.
+   (Cambria first, not Cambria Math: Cambria has a real italic for variables;
+   Cambria Math then fills in the maths symbols Cambria lacks, like ∑ and ∫.) */
+:root { --eq-font: Cambria, "Cambria Math", Symbola, serif; }
+:root[data-eq-font="calibri"] { --eq-font: Calibri, "Cambria Math", Symbola, sans-serif; }
+:root:not([data-eq-font="classic"]) .mq-math-mode,
+:root:not([data-eq-font="classic"]) .mq-math-mode .mq-editable-field,
+:root:not([data-eq-font="classic"]) .mq-math-mode var,
+:root:not([data-eq-font="classic"]) .mq-math-mode .mq-text-mode,
+:root:not([data-eq-font="classic"]) .mq-math-mode .mq-nonSymbola,
+:root:not([data-eq-font="classic"]) .mq-math-mode .mq-operator-name,
+:root:not([data-eq-font="classic"]) .mq-math-mode .mq-font { font-family: var(--eq-font); }
 
 /* Pieces drawn by latexfix.js for LaTeX that MathQuill can't read itself:
    \mathcal{L}, \dot{q}, matrices, cases … (and unknown commands as code). */
