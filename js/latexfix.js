@@ -230,7 +230,7 @@
       if (c !== '\\') { out += c; i++; continue; }
 
       const m = /^\\([a-zA-Z]+|.)/.exec(s.slice(i));
-      if (!m) { out += c; i++; continue; }
+      if (!m) { i++; continue; } // a lone \ at the very end (a stray character from copying) is dropped
       const tok = m[0], name = m[1];
       let j = i + tok.length;
 
@@ -376,7 +376,7 @@
     let t = String(text || '').trim();
     const m = /^\$\$([\s\S]*)\$\$$/.exec(t) || /^\$([\s\S]*)\$$/.exec(t) || /^\\\(([\s\S]*)\\\)$/.exec(t) || /^\\\[([\s\S]*)\\\]$/.exec(t);
     if (m) t = m[1].trim();
-    return t.replace(/\s*\n\s*/g, ' ');
+    return t.replace(/\s*\n\s*/g, ' ').replace(/(^|[^\\])((?:\\\\)*)\\\s*$/, '$1$2'); // and a lone trailing \
   }
 
   // Does plain pasted text look like a LaTeX formula (rather than ordinary text)?
