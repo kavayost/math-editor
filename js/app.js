@@ -278,6 +278,18 @@
     if (document.activeElement !== latexInput) latexInput.value = latex;
     markDirty();
   }
+  // Typing \deg becomes the degree sign ^{\circ} (as soon as the g is typed).
+  docEl.addEventListener('keydown', e => {
+    const a = state.active;
+    if (!a || e.key !== 'g' || e.ctrlKey || e.metaKey || e.altKey || !a.el.contains(e.target)) return;
+    const box = a.el.querySelector('.mq-latex-command-input');
+    if (!box || box.textContent.replace(/\s/g, '') !== '\\de') return;
+    e.preventDefault();
+    e.stopPropagation();
+    for (let i = 0; i < 3; i++) a.mf.keystroke('Backspace');
+    a.mf.write('^{\\circ}');
+    setTimeout(() => { syncActive(); updateAc(); }, 10);
+  }, true);
   ['keydown', 'keyup', 'input', 'paste', 'cut'].forEach(type => {
     docEl.addEventListener(type, e => {
       if (state.active && state.active.el.contains(e.target)) setTimeout(() => { syncActive(); updateAc(); }, 10);

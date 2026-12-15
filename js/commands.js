@@ -117,7 +117,7 @@ window.LATEX_COMMANDS = [
   ] },
   { group: 'Geometry and other', items: [
     ['\\angle', '\\angle', 'cmd', 'angle'],
-    ['^{\\circ}', '^{\\circ}', 'write', 'degrees'],
+    ['^{\\circ}', '^{\\circ}', 'write', 'degrees  · type \\deg'],
     ['\\perp', '\\perp', 'cmd', 'perpendicular'],
     ['\\parallel', '\\parallel', 'cmd', 'parallel'],
     ['\\triangle', '\\triangle', 'cmd', 'triangle'],
